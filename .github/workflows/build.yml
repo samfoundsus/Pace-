@@ -7,6 +7,8 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     env:
       KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
       KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -56,6 +58,26 @@ jobs:
           name: pace-debug-apk
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+
+      - name: Prepare debug pre-release asset
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: cp app/build/outputs/apk/debug/app-debug.apk "${{ runner.temp }}/pace-debug.apk"
+
+      - name: Publish debug pre-release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: debug-latest
+          target_commitish: ${{ github.sha }}
+          name: Pace Debug (Latest)
+          body: 'Latest debug APK built from `main` (${{ github.sha }}).'
+          prerelease: true
+          make_latest: "false"
+          overwrite_files: true
+          files: ${{ runner.temp }}/pace-debug.apk
+          fail_on_unmatched_files: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Note missing signing secrets
         if: >-
