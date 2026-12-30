@@ -3,6 +3,8 @@ package com.example.ui.screens
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -74,6 +76,7 @@ import com.example.ui.components.ServerSelectorRow
 import com.example.ui.components.ServerSelectorSheet
 import com.example.ui.components.SpeedGauge
 import com.example.ui.components.SpeedTestIcons
+import com.example.ui.components.StaggeredExpressiveReveal
 import com.example.ui.components.ThroughputCardsRow
 import com.example.ui.components.WifiNameAccessIssue
 import com.example.ui.components.openAppDetailsSettings
@@ -81,6 +84,8 @@ import com.example.ui.components.openLocationSettings
 import com.example.ui.components.rememberPhoneStatePermissionLauncher
 import com.example.ui.components.rememberWifiLocationPermissionLauncher
 import com.example.ui.components.resolveWifiNameAccessIssue
+import com.example.ui.theme.ExpressiveShapeTokens
+import com.example.ui.theme.LocalAnimationsEnabled
 import com.example.viewmodel.SpeedTestUiState
 import kotlinx.coroutines.launch
 
@@ -322,18 +327,30 @@ fun TestScreen(
                     )
                     AnimatedVisibility(
                         visible = completedResult != null,
-                        enter = fadeIn() + expandVertically(),
-                        exit = fadeOut() + shrinkVertically(),
+                        enter = fadeIn(animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec()) +
+                            expandVertically(animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec()),
+                        exit = fadeOut(animationSpec = MaterialTheme.motionScheme.fastEffectsSpec()) +
+                            shrinkVertically(animationSpec = MaterialTheme.motionScheme.fastSpatialSpec()),
                     ) {
                         if (completedResult != null) {
                             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                                BufferbloatCard(
-                                    idlePingMs = completedResult.ping,
-                                    downloadLoadedLatencyMs = completedResult.downloadLoadedLatency,
-                                    uploadLoadedLatencyMs = completedResult.uploadLoadedLatency,
-                                    grade = completedResult.bufferbloatGrade,
-                                )
-                                EstimatedRatingsCard(result = completedResult)
+                                StaggeredExpressiveReveal(
+                                    visible = true,
+                                    delayMillis = 0L,
+                                ) {
+                                    BufferbloatCard(
+                                        idlePingMs = completedResult.ping,
+                                        downloadLoadedLatencyMs = completedResult.downloadLoadedLatency,
+                                        uploadLoadedLatencyMs = completedResult.uploadLoadedLatency,
+                                        grade = completedResult.bufferbloatGrade,
+                                    )
+                                }
+                                StaggeredExpressiveReveal(
+                                    visible = true,
+                                    delayMillis = 100L,
+                                ) {
+                                    EstimatedRatingsCard(result = completedResult)
+                                }
                             }
                         }
                     }
@@ -423,19 +440,31 @@ fun TestScreen(
 
                 AnimatedVisibility(
                     visible = completedResult != null,
-                    enter = fadeIn() + expandVertically(),
-                    exit = fadeOut() + shrinkVertically(),
+                    enter = fadeIn(animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec()) +
+                        expandVertically(animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec()),
+                    exit = fadeOut(animationSpec = MaterialTheme.motionScheme.fastEffectsSpec()) +
+                        shrinkVertically(animationSpec = MaterialTheme.motionScheme.fastSpatialSpec()),
                     modifier = Modifier.widthIn(max = 560.dp),
                 ) {
                     if (completedResult != null) {
                         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                            BufferbloatCard(
-                                idlePingMs = completedResult.ping,
-                                downloadLoadedLatencyMs = completedResult.downloadLoadedLatency,
-                                uploadLoadedLatencyMs = completedResult.uploadLoadedLatency,
-                                grade = completedResult.bufferbloatGrade,
-                            )
-                            EstimatedRatingsCard(result = completedResult)
+                            StaggeredExpressiveReveal(
+                                visible = true,
+                                delayMillis = 0L,
+                            ) {
+                                BufferbloatCard(
+                                    idlePingMs = completedResult.ping,
+                                    downloadLoadedLatencyMs = completedResult.downloadLoadedLatency,
+                                    uploadLoadedLatencyMs = completedResult.uploadLoadedLatency,
+                                    grade = completedResult.bufferbloatGrade,
+                                )
+                            }
+                            StaggeredExpressiveReveal(
+                                visible = true,
+                                delayMillis = 100L,
+                            ) {
+                                EstimatedRatingsCard(result = completedResult)
+                            }
                         }
                     }
                 }
@@ -473,7 +502,7 @@ private fun TestHeaderRow(
     ) {
         Text(
             text = stringResource(R.string.app_name),
-            style = MaterialTheme.typography.headlineMedium,
+            style = MaterialTheme.typography.headlineMediumEmphasized,
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -520,10 +549,13 @@ private fun TestActionRow(
             FilledTonalButton(
                 onClick = onShareClick,
                 enabled = !isSharing,
+                shapes = ButtonDefaults.shapes(
+                    shape = RoundedCornerShape(ExpressiveShapeTokens.ActionPillCorner),
+                    pressedShape = RoundedCornerShape(ExpressiveShapeTokens.ActionPressedCorner),
+                ),
                 modifier = Modifier
                     .heightIn(min = 56.dp)
                     .testTag("share_result_button"),
-                shape = RoundedCornerShape(28.dp),
                 contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
             ) {
                 Icon(
@@ -534,7 +566,7 @@ private fun TestActionRow(
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = stringResource(R.string.action_share),
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleMediumEmphasized,
                 )
             }
         }
@@ -549,12 +581,17 @@ private fun TestActionButton(
     onCancelClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val animationsEnabled = LocalAnimationsEnabled.current
+    val effectsSpec = MaterialTheme.motionScheme.defaultEffectsSpec<androidx.compose.ui.graphics.Color>()
+    val spatialSpec = MaterialTheme.motionScheme.fastSpatialSpec<androidx.compose.ui.unit.Dp>()
+
     val containerColor by animateColorAsState(
         targetValue = if (isRunning) {
             MaterialTheme.colorScheme.errorContainer
         } else {
             MaterialTheme.colorScheme.primary
         },
+        animationSpec = if (animationsEnabled) effectsSpec else snap(),
         label = "actionBtnContainer",
     )
     val contentColor by animateColorAsState(
@@ -563,7 +600,17 @@ private fun TestActionButton(
         } else {
             MaterialTheme.colorScheme.onPrimary
         },
+        animationSpec = if (animationsEnabled) effectsSpec else snap(),
         label = "actionBtnContent",
+    )
+    val cornerRadius by animateDpAsState(
+        targetValue = if (isRunning) {
+            ExpressiveShapeTokens.ActionMorphCorner
+        } else {
+            ExpressiveShapeTokens.ActionPillCorner
+        },
+        animationSpec = if (animationsEnabled) spatialSpec else snap(),
+        label = "actionBtnCorner",
     )
 
     val label = when {
@@ -580,10 +627,13 @@ private fun TestActionButton(
 
     Button(
         onClick = if (isRunning) onCancelClick else onStartClick,
+        shapes = ButtonDefaults.shapes(
+            shape = RoundedCornerShape(cornerRadius),
+            pressedShape = RoundedCornerShape(ExpressiveShapeTokens.ActionPressedCorner),
+        ),
         modifier = modifier
             .heightIn(min = 56.dp)
             .testTag(if (isRunning) "cancel_test_button" else "start_test_button"),
-        shape = RoundedCornerShape(28.dp),
         colors = ButtonDefaults.buttonColors(
             containerColor = containerColor,
             contentColor = contentColor,
@@ -598,7 +648,7 @@ private fun TestActionButton(
         Spacer(modifier = Modifier.width(10.dp))
         Text(
             text = label,
-            style = MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.titleMediumEmphasized,
         )
     }
 }

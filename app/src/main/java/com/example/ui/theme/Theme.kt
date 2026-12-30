@@ -2,32 +2,47 @@ package com.example.ui.theme
 
 import android.content.Context
 import android.os.Build
+import android.provider.Settings
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+
+val LocalAnimationsEnabled = compositionLocalOf { true }
 
 private val FallbackLightColorScheme = lightColorScheme(
-    primary = PixelBlue40,
-    onPrimary = PixelBlueOn40,
-    primaryContainer = PixelBlueContainer90,
-    onPrimaryContainer = PixelBlueOnContainer10,
-    secondary = PixelSlate40,
-    onSecondary = PixelSlateOn40,
-    secondaryContainer = PixelSlateContainer90,
-    onSecondaryContainer = PixelSlateOnContainer10,
-    tertiary = PixelTeal40,
-    onTertiary = PixelTealOn40,
-    tertiaryContainer = PixelTealContainer90,
-    onTertiaryContainer = PixelTealOnContainer10,
+    primary = ExpressiveBlue40,
+    onPrimary = ExpressiveBlueOn40,
+    primaryContainer = ExpressiveBlueContainer90,
+    onPrimaryContainer = ExpressiveBlueOnContainer10,
+    secondary = ExpressiveIris40,
+    onSecondary = ExpressiveIrisOn40,
+    secondaryContainer = ExpressiveIrisContainer90,
+    onSecondaryContainer = ExpressiveIrisOnContainer10,
+    tertiary = ExpressiveTeal40,
+    onTertiary = ExpressiveTealOn40,
+    tertiaryContainer = ExpressiveTealContainer90,
+    onTertiaryContainer = ExpressiveTealOnContainer10,
     background = LightBackground,
     onBackground = LightOnBackground,
     surface = LightSurface,
@@ -48,18 +63,18 @@ private val FallbackLightColorScheme = lightColorScheme(
 )
 
 private val FallbackDarkColorScheme = darkColorScheme(
-    primary = PixelBlue80,
-    onPrimary = PixelBlueOn20,
-    primaryContainer = PixelBlueContainer30,
-    onPrimaryContainer = PixelBlueOnContainer90,
-    secondary = PixelSlate80,
-    onSecondary = PixelSlateOn20,
-    secondaryContainer = PixelSlateContainer30,
-    onSecondaryContainer = PixelSlateOnContainer90,
-    tertiary = PixelTeal80,
-    onTertiary = PixelTealOn20,
-    tertiaryContainer = PixelTealContainer30,
-    onTertiaryContainer = PixelTealOnContainer90,
+    primary = ExpressiveBlue80,
+    onPrimary = ExpressiveBlueOn20,
+    primaryContainer = ExpressiveBlueContainer30,
+    onPrimaryContainer = ExpressiveBlueOnContainer90,
+    secondary = ExpressiveIris80,
+    onSecondary = ExpressiveIrisOn20,
+    secondaryContainer = ExpressiveIrisContainer30,
+    onSecondaryContainer = ExpressiveIrisOnContainer90,
+    tertiary = ExpressiveTeal80,
+    onTertiary = ExpressiveTealOn20,
+    tertiaryContainer = ExpressiveTealContainer30,
+    onTertiaryContainer = ExpressiveTealOnContainer90,
     background = DarkBackground,
     onBackground = DarkOnBackground,
     surface = DarkSurface,
@@ -115,12 +130,46 @@ fun resolveShareCardColors(
     return scheme.downloadColor.toArgb() to scheme.uploadColor.toArgb()
 }
 
+private fun readAnimatorDurationScale(context: Context): Float {
+    return runCatching {
+        Settings.Global.getFloat(
+            context.contentResolver,
+            Settings.Global.ANIMATOR_DURATION_SCALE,
+            1f,
+        )
+    }.getOrDefault(1f)
+}
+
+@Composable
+fun rememberAnimationsEnabled(): Boolean {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var animatorScale by remember(context) {
+        mutableFloatStateOf(readAnimatorDurationScale(context))
+    }
+
+    DisposableEffect(lifecycleOwner, context) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                animatorScale = readAnimatorDurationScale(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
+
+    return animatorScale > 0f
+}
+
 @Composable
 fun SpeedtestTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     dynamicColor: Boolean = true,
     content: @Composable () -> Unit,
 ) {
+    val animationsEnabled = rememberAnimationsEnabled()
     val colorScheme = when {
         dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
             val context = LocalContext.current
@@ -130,10 +179,13 @@ fun SpeedtestTheme(
         else -> FallbackLightColorScheme
     }
 
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = SpeedTestTypography,
-        shapes = SpeedTestShapes,
-        content = content,
-    )
+    CompositionLocalProvider(LocalAnimationsEnabled provides animationsEnabled) {
+        MaterialExpressiveTheme(
+            colorScheme = colorScheme,
+            motionScheme = MotionScheme.expressive(),
+            shapes = SpeedTestShapes,
+            typography = SpeedTestTypography,
+            content = content,
+        )
+    }
 }

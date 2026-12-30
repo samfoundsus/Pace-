@@ -2,6 +2,8 @@ package com.example.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -38,7 +40,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -47,6 +49,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -71,7 +74,9 @@ import com.example.ui.components.SpeedTestIcons
 import com.example.ui.components.formatSpeedValue
 import com.example.ui.components.speedUnitLabel
 import com.example.ui.theme.DownloadColor
+import com.example.ui.theme.ExpressiveShapeTokens
 import com.example.ui.theme.JetBrainsMono
+import com.example.ui.theme.LocalAnimationsEnabled
 import com.example.ui.theme.UploadColor
 import com.example.viewmodel.ExtendedTestUiState
 import java.util.Locale
@@ -117,6 +122,7 @@ fun ExtendedTestScreen(
                 title = {
                     Text(
                         text = stringResource(R.string.extended_test_title),
+                        style = MaterialTheme.typography.titleLargeEmphasized,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -193,6 +199,7 @@ fun ExtendedTestScreen(
                                 selected = uiState.selectedDuration == ExtendedDuration.THIRTY_SECONDS,
                                 onClick = { onSelectDuration(ExtendedDuration.THIRTY_SECONDS) },
                                 enabled = !uiState.isRunning,
+                                shape = RoundedCornerShape(50),
                                 label = { Text(text = stringResource(R.string.extended_test_duration_30s)) },
                                 modifier = Modifier
                                     .heightIn(min = 48.dp)
@@ -202,6 +209,7 @@ fun ExtendedTestScreen(
                                 selected = uiState.selectedDuration == ExtendedDuration.SIXTY_SECONDS,
                                 onClick = { onSelectDuration(ExtendedDuration.SIXTY_SECONDS) },
                                 enabled = !uiState.isRunning,
+                                shape = RoundedCornerShape(50),
                                 label = { Text(text = stringResource(R.string.extended_test_duration_60s)) },
                                 modifier = Modifier
                                     .heightIn(min = 48.dp)
@@ -319,7 +327,7 @@ fun ExtendedTestScreen(
                     ) {
                         Text(
                             text = stringResource(R.string.extended_test_summary_title),
-                            style = MaterialTheme.typography.labelLarge,
+                            style = MaterialTheme.typography.labelLargeEmphasized,
                             color = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.padding(start = 8.dp),
                         )
@@ -514,7 +522,7 @@ private fun LivePhaseReadoutCard(
                     maxLines = 1,
                 )
             }
-            LinearProgressIndicator(
+            LinearWavyProgressIndicator(
                 progress = { progress },
                 color = phaseColor,
                 trackColor = phaseColor.copy(alpha = 0.18f),
@@ -623,22 +631,37 @@ private fun ExtendedActionButton(
     onCancelClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val containerColor = animateColorAsState(
+    val animationsEnabled = LocalAnimationsEnabled.current
+    val effectsSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Color>()
+    val spatialSpec = MaterialTheme.motionScheme.fastSpatialSpec<androidx.compose.ui.unit.Dp>()
+
+    val containerColor by animateColorAsState(
         targetValue = if (isRunning) {
             MaterialTheme.colorScheme.errorContainer
         } else {
             MaterialTheme.colorScheme.primary
         },
+        animationSpec = if (animationsEnabled) effectsSpec else snap(),
         label = "extendedBtnContainer",
-    ).value
-    val contentColor = animateColorAsState(
+    )
+    val contentColor by animateColorAsState(
         targetValue = if (isRunning) {
             MaterialTheme.colorScheme.onErrorContainer
         } else {
             MaterialTheme.colorScheme.onPrimary
         },
+        animationSpec = if (animationsEnabled) effectsSpec else snap(),
         label = "extendedBtnContent",
-    ).value
+    )
+    val cornerRadius by animateDpAsState(
+        targetValue = if (isRunning) {
+            ExpressiveShapeTokens.ActionMorphCorner
+        } else {
+            ExpressiveShapeTokens.ActionPillCorner
+        },
+        animationSpec = if (animationsEnabled) spatialSpec else snap(),
+        label = "extendedBtnCorner",
+    )
 
     val label = when {
         isRunning -> stringResource(R.string.action_cancel)
@@ -653,10 +676,13 @@ private fun ExtendedActionButton(
 
     Button(
         onClick = if (isRunning) onCancelClick else onStartClick,
+        shapes = ButtonDefaults.shapes(
+            shape = RoundedCornerShape(cornerRadius),
+            pressedShape = RoundedCornerShape(ExpressiveShapeTokens.ActionPressedCorner),
+        ),
         modifier = modifier
             .heightIn(min = 54.dp)
             .testTag(if (isRunning) "extended_cancel_button" else "extended_start_button"),
-        shape = RoundedCornerShape(28.dp),
         colors = ButtonDefaults.buttonColors(
             containerColor = containerColor,
             contentColor = contentColor,
@@ -671,7 +697,7 @@ private fun ExtendedActionButton(
         Spacer(modifier = Modifier.width(10.dp))
         Text(
             text = label,
-            style = MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.titleMediumEmphasized,
         )
     }
 }

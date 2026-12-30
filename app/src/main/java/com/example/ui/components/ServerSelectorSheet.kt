@@ -1,5 +1,8 @@
 package com.example.ui.components
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,13 +31,15 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -66,9 +71,11 @@ import com.example.data.server.ServerKind
 import com.example.data.server.ServerProbeStatus
 import com.example.data.server.ServerProfile
 import com.example.data.server.ServerSelectorUiState
+import com.example.ui.theme.ExpressiveShapeTokens
 import com.example.ui.theme.JetBrainsMono
+import com.example.ui.theme.LocalAnimationsEnabled
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ServerSelectorSheet(
     selectorState: ServerSelectorUiState,
@@ -163,10 +170,10 @@ fun ServerSelectorSheet(
             }
 
             if (selectorState.isProbing) {
-                LinearProgressIndicator(
+                LinearWavyProgressIndicator(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 4.dp)
+                        .padding(horizontal = 20.dp, vertical = 6.dp)
                         .testTag("server_probing_indicator"),
                 )
                 Text(
@@ -291,11 +298,14 @@ fun ServerSelectorSheet(
             ) {
                 FilledTonalButton(
                     onClick = { showAddDialog = true },
+                    shapes = ButtonDefaults.shapes(
+                        shape = RoundedCornerShape(ExpressiveShapeTokens.ActionPillCorner),
+                        pressedShape = RoundedCornerShape(ExpressiveShapeTokens.ActionPressedCorner),
+                    ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 48.dp)
+                        .heightIn(min = 50.dp)
                         .testTag("add_custom_server_button"),
-                    shape = RoundedCornerShape(16.dp),
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Add,
@@ -320,12 +330,26 @@ private fun AutoServerItem(
     fastestPingMs: Double?,
     onClick: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(16.dp)
-    val containerColor = if (selected) {
-        MaterialTheme.colorScheme.primaryContainer
-    } else {
-        MaterialTheme.colorScheme.surfaceContainer
-    }
+    val animationsEnabled = LocalAnimationsEnabled.current
+    val cornerRadius by animateDpAsState(
+        targetValue = if (selected) {
+            ExpressiveShapeTokens.SelectedOptionCorner
+        } else {
+            ExpressiveShapeTokens.UnselectedOptionCorner
+        },
+        animationSpec = if (animationsEnabled) MaterialTheme.motionScheme.fastSpatialSpec() else snap(),
+        label = "autoServerCorner",
+    )
+    val shape = RoundedCornerShape(cornerRadius)
+    val containerColor by animateColorAsState(
+        targetValue = if (selected) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceContainer
+        },
+        animationSpec = if (animationsEnabled) MaterialTheme.motionScheme.defaultEffectsSpec() else snap(),
+        label = "autoServerContainer",
+    )
     val contentColor = if (selected) {
         MaterialTheme.colorScheme.onPrimaryContainer
     } else {
@@ -398,6 +422,7 @@ private fun AutoServerItem(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ServerCandidateItem(
     candidate: ServerCandidateState,
@@ -407,12 +432,26 @@ private fun ServerCandidateItem(
 ) {
     val profile = candidate.profile
     val isUnavailable = candidate.status == ServerProbeStatus.UNAVAILABLE
-    val shape = RoundedCornerShape(16.dp)
-    val containerColor = if (selected) {
-        MaterialTheme.colorScheme.primaryContainer
-    } else {
-        MaterialTheme.colorScheme.surfaceContainer
-    }
+    val animationsEnabled = LocalAnimationsEnabled.current
+    val cornerRadius by animateDpAsState(
+        targetValue = if (selected) {
+            ExpressiveShapeTokens.SelectedOptionCorner
+        } else {
+            ExpressiveShapeTokens.UnselectedOptionCorner
+        },
+        animationSpec = if (animationsEnabled) MaterialTheme.motionScheme.fastSpatialSpec() else snap(),
+        label = "serverOptionCorner",
+    )
+    val shape = RoundedCornerShape(cornerRadius)
+    val containerColor by animateColorAsState(
+        targetValue = if (selected) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceContainer
+        },
+        animationSpec = if (animationsEnabled) MaterialTheme.motionScheme.defaultEffectsSpec() else snap(),
+        label = "serverOptionContainer",
+    )
     val contentColor = if (selected) {
         MaterialTheme.colorScheme.onPrimaryContainer
     } else {
@@ -500,9 +539,9 @@ private fun ServerCandidateItem(
                     }
                 }
                 ServerProbeStatus.PROBING -> {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(16.dp),
-                        strokeWidth = 2.dp,
+                    LoadingIndicator(
+                        modifier = Modifier.size(20.dp),
+                        color = if (selected) contentColor else MaterialTheme.colorScheme.primary,
                     )
                 }
                 ServerProbeStatus.UNAVAILABLE -> {
@@ -569,6 +608,7 @@ private fun ServerKindTag(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun AddCustomServerDialog(
     onDismiss: () -> Unit,
@@ -710,12 +750,15 @@ private fun AddCustomServerDialog(
                     }
                 },
                 enabled = !isValidating && baseUrl.isNotBlank(),
+                shapes = ButtonDefaults.shapes(
+                    shape = RoundedCornerShape(ExpressiveShapeTokens.ActionPillCorner),
+                    pressedShape = RoundedCornerShape(ExpressiveShapeTokens.ActionPressedCorner),
+                ),
                 modifier = Modifier.testTag("custom_server_save_button"),
             ) {
                 if (isValidating) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(16.dp),
-                        strokeWidth = 2.dp,
+                    LoadingIndicator(
+                        modifier = Modifier.size(18.dp),
                         color = MaterialTheme.colorScheme.onPrimary,
                     )
                     Spacer(modifier = Modifier.width(8.dp))

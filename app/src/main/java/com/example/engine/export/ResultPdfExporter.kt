@@ -22,8 +22,8 @@ import com.example.ui.components.formatJitterReadout
 import com.example.ui.components.formatLatencyReadout
 import com.example.ui.components.formatSpeedValue
 import com.example.ui.components.formatTimestampMedium
-import com.example.ui.theme.PixelBlue40
-import com.example.ui.theme.PixelTeal40
+import com.example.ui.theme.ExpressiveBlue40
+import com.example.ui.theme.ExpressiveTeal40
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
@@ -127,7 +127,7 @@ object ResultPdfExporter {
             typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
         }
         val sectionTitle = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = PixelBlue40.toArgb()
+            color = ExpressiveBlue40.toArgb()
             textSize = 11f
             letterSpacing = 0.08f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
@@ -147,7 +147,7 @@ object ResultPdfExporter {
 
         // Top accent bar
         val accentBarPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = PixelBlue40.toArgb()
+            color = ExpressiveBlue40.toArgb()
         }
         canvas.drawRect(0f, 0f, PAGE_WIDTH.toFloat(), 6f, accentBarPaint)
 
@@ -229,7 +229,7 @@ object ResultPdfExporter {
             label = "Download",
             value = result.download?.let { formatSpeedValue(it, speedUnit) } ?: "-",
             unit = if (result.download != null) unitLabel else "",
-            valueColor = PixelBlue40.toArgb(),
+            valueColor = ExpressiveBlue40.toArgb(),
             cardFill = cardFill,
             cardStroke = cardStroke,
             mutedText = mutedText,
@@ -241,7 +241,7 @@ object ResultPdfExporter {
             label = "Upload",
             value = result.upload?.let { formatSpeedValue(it, speedUnit) } ?: "-",
             unit = if (result.upload != null) unitLabel else "",
-            valueColor = PixelTeal40.toArgb(),
+            valueColor = ExpressiveTeal40.toArgb(),
             cardFill = cardFill,
             cardStroke = cardStroke,
             mutedText = mutedText,

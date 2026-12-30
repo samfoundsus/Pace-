@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.ui.components.SpeedTestIcons
+import com.example.ui.theme.ExpressiveShapeTokens
 import com.example.ui.theme.JetBrainsMono
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -84,7 +85,7 @@ fun CrashReportScreen(
                 title = {
                     Text(
                         text = stringResource(R.string.crash_report_title),
-                        style = MaterialTheme.typography.titleLarge,
+                        style = MaterialTheme.typography.titleLargeEmphasized,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -147,7 +148,7 @@ fun CrashReportScreen(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth(),
-                        shape = RoundedCornerShape(24.dp),
+                        shape = RoundedCornerShape(ExpressiveShapeTokens.GroupedOuterCorner),
                         color = MaterialTheme.colorScheme.surfaceContainer,
                     ) {
                         val verticalScrollState = rememberScrollState()
@@ -178,7 +179,10 @@ fun CrashReportScreen(
                     ) {
                         Button(
                             onClick = handleCopy,
-                            shape = RoundedCornerShape(24.dp),
+                            shapes = ButtonDefaults.shapes(
+                                shape = RoundedCornerShape(50),
+                                pressedShape = RoundedCornerShape(ExpressiveShapeTokens.ActionPressedCorner),
+                            ),
                             modifier = Modifier
                                 .weight(1f)
                                 .heightIn(min = 48.dp)
@@ -195,7 +199,10 @@ fun CrashReportScreen(
 
                         FilledTonalButton(
                             onClick = onDeleteReport,
-                            shape = RoundedCornerShape(24.dp),
+                            shapes = ButtonDefaults.shapes(
+                                shape = RoundedCornerShape(50),
+                                pressedShape = RoundedCornerShape(ExpressiveShapeTokens.ActionPressedCorner),
+                            ),
                             colors = ButtonDefaults.filledTonalButtonColors(
                                 containerColor = MaterialTheme.colorScheme.errorContainer,
                                 contentColor = MaterialTheme.colorScheme.onErrorContainer,

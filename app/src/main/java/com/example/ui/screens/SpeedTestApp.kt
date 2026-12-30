@@ -1,14 +1,11 @@
 package com.example.ui.screens
 
-import android.content.Context
 import android.os.Build
-import android.provider.Settings
 import android.view.HapticFeedbackConstants
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -35,19 +32,17 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ShortNavigationBar
+import androidx.compose.material3.ShortNavigationBarItem
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -57,14 +52,12 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -79,6 +72,7 @@ import com.example.R
 import com.example.data.models.TestResult
 import com.example.data.settings.UserSettings
 import com.example.ui.components.SpeedTestIcons
+import com.example.ui.theme.LocalAnimationsEnabled
 import com.example.viewmodel.DnsBenchmarkViewModel
 import com.example.viewmodel.ExtendedTestViewModel
 import com.example.viewmodel.HapticCue
@@ -121,39 +115,6 @@ private data class SpeedTestDestination(
     val testTag: String,
 )
 
-private fun readAnimatorDurationScale(context: Context): Float {
-    return runCatching {
-        Settings.Global.getFloat(
-            context.contentResolver,
-            Settings.Global.ANIMATOR_DURATION_SCALE,
-            1f,
-        )
-    }.getOrDefault(1f)
-}
-
-@Composable
-private fun rememberAnimationsEnabled(): Boolean {
-    val context = LocalContext.current
-    val lifecycleOwner = LocalLifecycleOwner.current
-    var animatorScale by remember(context) {
-        mutableFloatStateOf(readAnimatorDurationScale(context))
-    }
-
-    DisposableEffect(lifecycleOwner, context) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                animatorScale = readAnimatorDurationScale(context)
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose {
-            lifecycleOwner.lifecycle.removeObserver(observer)
-        }
-    }
-
-    return animatorScale > 0f
-}
-
 @Composable
 fun SpeedTestApp(
     userSettings: UserSettings,
@@ -161,9 +122,10 @@ fun SpeedTestApp(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val view = LocalView.current
     val density = LocalDensity.current
-    val animationsEnabled = rememberAnimationsEnabled()
+    val animationsEnabled = LocalAnimationsEnabled.current
 
     val speedTestViewModel: SpeedTestViewModel = viewModel(
         factory = SpeedTestViewModel.factory(context),
@@ -192,14 +154,14 @@ fun SpeedTestApp(
         }
     }
 
-    LaunchedEffect(speedTestViewModel, context, snackbarHostState) {
+    LaunchedEffect(speedTestViewModel, resources, snackbarHostState) {
         speedTestViewModel.snackbarNotices.collect { notice ->
             val message = when (notice) {
-                is SnackbarNotice.SavedServerUnreachable -> context.getString(
+                is SnackbarNotice.SavedServerUnreachable -> resources.getString(
                     R.string.snackbar_saved_server_unreachable,
                     notice.serverName,
                 )
-                is SnackbarNotice.ServerSwitchedToCloudflare -> context.getString(
+                is SnackbarNotice.ServerSwitchedToCloudflare -> resources.getString(
                     R.string.snackbar_server_fallback_cloudflare,
                     notice.previousServerName,
                 )
@@ -361,41 +323,27 @@ fun SpeedTestApp(
                         ),
                 )
 
+                val bottomBarSpatialSpec = MaterialTheme.motionScheme.fastSpatialSpec<androidx.compose.ui.unit.IntOffset>()
+                val bottomBarEnterEffects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+                val bottomBarExitEffects = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+
                 AnimatedVisibility(
                     visible = !isDetailScreen,
                     enter = if (animationsEnabled) {
-                        fadeIn(
-                            animationSpec = tween(
-                                durationMillis = 210,
-                                easing = FastOutSlowInEasing,
-                            ),
-                        ) + slideInVertically(
-                            animationSpec = tween(
-                                durationMillis = 220,
-                                easing = FastOutSlowInEasing,
-                            ),
-                        ) { fullHeight -> fullHeight / 2 }
+                        fadeIn(animationSpec = bottomBarEnterEffects) +
+                            slideInVertically(animationSpec = bottomBarSpatialSpec) { fullHeight -> fullHeight / 2 }
                     } else {
                         EnterTransition.None
                     },
                     exit = if (animationsEnabled) {
-                        fadeOut(
-                            animationSpec = tween(
-                                durationMillis = 140,
-                                easing = FastOutSlowInEasing,
-                            ),
-                        ) + slideOutVertically(
-                            animationSpec = tween(
-                                durationMillis = 160,
-                                easing = FastOutSlowInEasing,
-                            ),
-                        ) { fullHeight -> fullHeight / 2 }
+                        fadeOut(animationSpec = bottomBarExitEffects) +
+                            slideOutVertically(animationSpec = bottomBarSpatialSpec) { fullHeight -> fullHeight / 2 }
                     } else {
                         ExitTransition.None
                     },
                     modifier = Modifier.align(Alignment.BottomCenter),
                 ) {
-                    NavigationBar(
+                    ShortNavigationBar(
                         containerColor = MaterialTheme.colorScheme.surfaceContainer,
                         modifier = Modifier.onSizeChanged { size ->
                             if (size.height > 0) {
@@ -405,7 +353,7 @@ fun SpeedTestApp(
                     ) {
                         destinations.forEach { destination ->
                             val label = stringResource(destination.labelRes)
-                            NavigationBarItem(
+                            ShortNavigationBarItem(
                                 selected = selectedTopRoute == destination.route,
                                 onClick = { navigateToTab(destination.route) },
                                 icon = {
@@ -467,6 +415,11 @@ private fun SpeedTestNavHost(
         Modifier.fillMaxSize()
     }
 
+    val navSpatialOffset = MaterialTheme.motionScheme.defaultSpatialSpec<androidx.compose.ui.unit.IntOffset>()
+    val navSpatialScale = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
+    val navEnterEffects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+    val navExitEffects = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+
     NavHost(
         navController = navController,
         startDestination = SpeedTestRoutes.TEST,
@@ -475,120 +428,42 @@ private fun SpeedTestNavHost(
             if (!animationsEnabled) {
                 EnterTransition.None
             } else if (SpeedTestRoutes.isSubScreen(targetState.destination.route)) {
-                // Material shared axis X (forward enter): +30dp slide + fade in
-                slideInHorizontally(
-                    animationSpec = tween(
-                        durationMillis = 260,
-                        easing = FastOutSlowInEasing,
-                    ),
-                ) { sharedAxisSlidePx } + fadeIn(
-                    animationSpec = tween(
-                        durationMillis = 210,
-                        delayMillis = 50,
-                        easing = FastOutSlowInEasing,
-                    ),
-                )
+                slideInHorizontally(animationSpec = navSpatialOffset) { sharedAxisSlidePx } +
+                    fadeIn(animationSpec = navEnterEffects)
             } else {
-                // Material fade through (bottom tabs): 90ms out, then 210ms fade in + scale 0.92 -> 1
-                fadeIn(
-                    animationSpec = tween(
-                        durationMillis = 210,
-                        delayMillis = 90,
-                        easing = FastOutSlowInEasing,
-                    ),
-                ) + scaleIn(
-                    initialScale = 0.92f,
-                    animationSpec = tween(
-                        durationMillis = 210,
-                        delayMillis = 90,
-                        easing = FastOutSlowInEasing,
-                    ),
-                )
+                fadeIn(animationSpec = tween(durationMillis = 190, delayMillis = 60)) +
+                    scaleIn(initialScale = 0.94f, animationSpec = navSpatialScale)
             }
         },
         exitTransition = {
             if (!animationsEnabled) {
                 ExitTransition.None
             } else if (SpeedTestRoutes.isSubScreen(targetState.destination.route)) {
-                // Material shared axis X (forward exit of parent screen): -30dp slide + fade out
-                slideOutHorizontally(
-                    animationSpec = tween(
-                        durationMillis = 200,
-                        easing = FastOutSlowInEasing,
-                    ),
-                ) { -sharedAxisSlidePx } + fadeOut(
-                    animationSpec = tween(
-                        durationMillis = 90,
-                        easing = FastOutSlowInEasing,
-                    ),
-                )
+                slideOutHorizontally(animationSpec = navSpatialOffset) { -sharedAxisSlidePx } +
+                    fadeOut(animationSpec = navExitEffects)
             } else {
-                // Material fade through (bottom tabs): 90ms fade out
-                fadeOut(
-                    animationSpec = tween(
-                        durationMillis = 90,
-                        easing = FastOutSlowInEasing,
-                    ),
-                )
+                fadeOut(animationSpec = navExitEffects)
             }
         },
         popEnterTransition = {
             if (!animationsEnabled) {
                 EnterTransition.None
             } else if (SpeedTestRoutes.isSubScreen(initialState.destination.route)) {
-                // Material shared axis X (reverse back enter of parent screen): -30dp -> 0 + fade in
-                slideInHorizontally(
-                    animationSpec = tween(
-                        durationMillis = 240,
-                        easing = FastOutSlowInEasing,
-                    ),
-                ) { -sharedAxisSlidePx } + fadeIn(
-                    animationSpec = tween(
-                        durationMillis = 180,
-                        delayMillis = 40,
-                        easing = FastOutSlowInEasing,
-                    ),
-                )
+                slideInHorizontally(animationSpec = navSpatialOffset) { -sharedAxisSlidePx } +
+                    fadeIn(animationSpec = navEnterEffects)
             } else {
-                fadeIn(
-                    animationSpec = tween(
-                        durationMillis = 210,
-                        delayMillis = 90,
-                        easing = FastOutSlowInEasing,
-                    ),
-                ) + scaleIn(
-                    initialScale = 0.92f,
-                    animationSpec = tween(
-                        durationMillis = 210,
-                        delayMillis = 90,
-                        easing = FastOutSlowInEasing,
-                    ),
-                )
+                fadeIn(animationSpec = tween(durationMillis = 190, delayMillis = 60)) +
+                    scaleIn(initialScale = 0.94f, animationSpec = navSpatialScale)
             }
         },
         popExitTransition = {
             if (!animationsEnabled) {
                 ExitTransition.None
             } else if (SpeedTestRoutes.isSubScreen(initialState.destination.route)) {
-                // Material shared axis X (reverse back exit of sub-screen): 0 -> +30dp + fade out
-                slideOutHorizontally(
-                    animationSpec = tween(
-                        durationMillis = 220,
-                        easing = FastOutSlowInEasing,
-                    ),
-                ) { sharedAxisSlidePx } + fadeOut(
-                    animationSpec = tween(
-                        durationMillis = 120,
-                        easing = FastOutSlowInEasing,
-                    ),
-                )
+                slideOutHorizontally(animationSpec = navSpatialOffset) { sharedAxisSlidePx } +
+                    fadeOut(animationSpec = navExitEffects)
             } else {
-                fadeOut(
-                    animationSpec = tween(
-                        durationMillis = 90,
-                        easing = FastOutSlowInEasing,
-                    ),
-                )
+                fadeOut(animationSpec = navExitEffects)
             }
         },
         modifier = modifier,

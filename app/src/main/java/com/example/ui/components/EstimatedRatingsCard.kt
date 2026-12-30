@@ -45,9 +45,8 @@ fun EstimatedRatingsCard(
         modifier = modifier
             .fillMaxWidth()
             .testTag("estimated_ratings_card"),
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(28.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
-        tonalElevation = 1.dp,
     ) {
         Column(
             modifier = Modifier

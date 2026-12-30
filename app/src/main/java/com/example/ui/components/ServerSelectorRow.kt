@@ -1,5 +1,7 @@
 package com.example.ui.components
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -10,11 +12,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -27,12 +32,14 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.server.ServerProfile
 import com.example.data.server.ServerSelectorUiState
+import com.example.ui.theme.LocalAnimationsEnabled
 
 /**
- * Compact Pixel-style tonal tile (16dp corners) directly below the Start/Cancel button.
+ * Expressive pill-shaped tonal server selector row directly below the Start/Cancel button.
  * Shows "Server" label, active server value ("Auto · <name>" or "<name> · <location>"),
- * and a small chevron. Disabled while a test runs while still showing the active server.
+ * an expressive [LoadingIndicator] while resolving, and a chevron.
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ServerSelectorRow(
     selectorState: ServerSelectorUiState,
@@ -42,13 +49,24 @@ fun ServerSelectorRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val animationsEnabled = LocalAnimationsEnabled.current
+    val effectsSpec = MaterialTheme.motionScheme.defaultEffectsSpec<androidx.compose.ui.graphics.Color>()
     val valueText = resolveServerRowValue(
         selectorState = selectorState,
         activeTestServer = activeTestServer,
         isRunning = isRunning,
         isResolvingServer = isResolvingServer,
     )
-    val shape = RoundedCornerShape(16.dp)
+    val shape = RoundedCornerShape(50)
+    val containerColor by animateColorAsState(
+        targetValue = if (isResolvingServer) {
+            MaterialTheme.colorScheme.secondaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceContainer
+        },
+        animationSpec = if (animationsEnabled) effectsSpec else snap(),
+        label = "serverRowContainer",
+    )
 
     Surface(
         modifier = modifier
@@ -61,25 +79,32 @@ fun ServerSelectorRow(
             )
             .testTag("server_selector_row"),
         shape = shape,
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        color = containerColor,
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 52.dp)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(horizontal = 18.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Icon(
-                imageVector = SpeedTestIcons.Server,
-                contentDescription = stringResource(R.string.cd_server_icon),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(18.dp),
-            )
+            if (isResolvingServer) {
+                LoadingIndicator(
+                    modifier = Modifier.size(20.dp),
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            } else {
+                Icon(
+                    imageVector = SpeedTestIcons.Server,
+                    contentDescription = stringResource(R.string.cd_server_icon),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
             Text(
                 text = stringResource(R.string.server_row_label),
-                style = MaterialTheme.typography.labelLarge,
+                style = MaterialTheme.typography.labelLargeEmphasized,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
             )

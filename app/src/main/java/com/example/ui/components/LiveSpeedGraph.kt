@@ -1,7 +1,7 @@
 package com.example.ui.components
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,6 +42,7 @@ import com.example.data.settings.SpeedUnit
 import com.example.engine.tools.ExtendedTestStats
 import com.example.ui.theme.DownloadColor
 import com.example.ui.theme.JetBrainsMono
+import com.example.ui.theme.LocalAnimationsEnabled
 import com.example.ui.theme.UploadColor
 import kotlin.math.roundToInt
 
@@ -58,12 +59,14 @@ fun LiveSpeedGraph(
     emptyHintOverride: String? = null,
     modifier: Modifier = Modifier,
 ) {
+    val animationsEnabled = LocalAnimationsEnabled.current
+    val effectsSpec = MaterialTheme.motionScheme.defaultEffectsSpec<androidx.compose.ui.graphics.Color>()
     val lineColor by animateColorAsState(
         targetValue = when (graphStage) {
             TestStage.UPLOAD -> UploadColor
             else -> DownloadColor
         },
-        animationSpec = tween(durationMillis = 260),
+        animationSpec = if (animationsEnabled) effectsSpec else snap(),
         label = "graphLineColor",
     )
 
@@ -103,9 +106,8 @@ fun LiveSpeedGraph(
         modifier = modifier
             .fillMaxWidth()
             .testTag("live_speed_graph"),
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(28.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
-        tonalElevation = 1.dp,
     ) {
         Column(
             modifier = Modifier

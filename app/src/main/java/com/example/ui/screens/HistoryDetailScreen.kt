@@ -28,6 +28,7 @@ import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -65,6 +66,7 @@ import com.example.ui.components.OoklaLatencyRow
 import com.example.ui.components.SpeedTestIcons
 import com.example.ui.components.ThroughputCardsRow
 import com.example.ui.components.formatTimestampMedium
+import com.example.ui.theme.ExpressiveShapeTokens
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -153,7 +155,7 @@ fun HistoryDetailScreen(
             title = {
                 Text(
                     text = stringResource(R.string.history_detail_title),
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.titleLargeEmphasized,
                 )
             },
             navigationIcon = {
@@ -258,7 +260,7 @@ fun HistoryDetailScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("detail_server_row"),
-                            shape = RoundedCornerShape(16.dp),
+                            shape = RoundedCornerShape(20.dp),
                             color = MaterialTheme.colorScheme.surfaceContainer,
                         ) {
                             Row(
@@ -317,7 +319,10 @@ fun HistoryDetailScreen(
                                 .weight(1f)
                                 .heightIn(min = 48.dp)
                                 .testTag("detail_share_button"),
-                            shape = RoundedCornerShape(24.dp),
+                            shapes = ButtonDefaults.shapes(
+                                shape = RoundedCornerShape(50),
+                                pressedShape = RoundedCornerShape(ExpressiveShapeTokens.ActionPressedCorner),
+                            ),
                             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                         ) {
                             Icon(
@@ -343,7 +348,10 @@ fun HistoryDetailScreen(
                                 .weight(1f)
                                 .heightIn(min = 48.dp)
                                 .testTag("detail_export_pdf_button"),
-                            shape = RoundedCornerShape(24.dp),
+                            shapes = ButtonDefaults.shapes(
+                                shape = RoundedCornerShape(50),
+                                pressedShape = RoundedCornerShape(ExpressiveShapeTokens.ActionPressedCorner),
+                            ),
                             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                         ) {
                             Icon(
@@ -399,7 +407,7 @@ private fun PdfExportOptionsDialog(
         title = {
             Text(
                 text = stringResource(R.string.pdf_export_dialog_title),
-                style = MaterialTheme.typography.headlineSmall,
+                style = MaterialTheme.typography.headlineSmallEmphasized,
             )
         },
         text = {
@@ -440,6 +448,10 @@ private fun PdfExportOptionsDialog(
         confirmButton = {
             Button(
                 onClick = onConfirm,
+                shapes = ButtonDefaults.shapes(
+                    shape = RoundedCornerShape(50),
+                    pressedShape = RoundedCornerShape(ExpressiveShapeTokens.ActionPressedCorner),
+                ),
                 modifier = Modifier.testTag("pdf_export_confirm_button"),
             ) {
                 Text(text = stringResource(R.string.action_save_pdf))

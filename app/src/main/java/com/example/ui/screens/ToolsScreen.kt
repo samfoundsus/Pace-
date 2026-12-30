@@ -36,27 +36,8 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.ui.components.TabScreenHeader
 import com.example.ui.components.TabScreenHeaderDefaults
-
-private val ToolsGroupOuterCorner = 28.dp
-private val ToolsGroupInnerCorner = 4.dp
-private val ToolsGroupGap = 2.dp
-
-private fun toolsTileShape(index: Int, count: Int): Shape = when {
-    count <= 1 -> RoundedCornerShape(ToolsGroupOuterCorner)
-    index == 0 -> RoundedCornerShape(
-        topStart = ToolsGroupOuterCorner,
-        topEnd = ToolsGroupOuterCorner,
-        bottomStart = ToolsGroupInnerCorner,
-        bottomEnd = ToolsGroupInnerCorner,
-    )
-    index == count - 1 -> RoundedCornerShape(
-        topStart = ToolsGroupInnerCorner,
-        topEnd = ToolsGroupInnerCorner,
-        bottomStart = ToolsGroupOuterCorner,
-        bottomEnd = ToolsGroupOuterCorner,
-    )
-    else -> RoundedCornerShape(ToolsGroupInnerCorner)
-}
+import com.example.ui.theme.ExpressiveShapeTokens
+import com.example.ui.theme.expressiveGroupedTileShape
 
 @Composable
 fun ToolsScreen(
@@ -98,32 +79,32 @@ fun ToolsScreen(
                     Column(modifier = Modifier.fillMaxWidth()) {
                         Text(
                             text = stringResource(R.string.tools_section_diagnostics),
-                            style = MaterialTheme.typography.labelLarge,
+                            style = MaterialTheme.typography.labelLargeEmphasized,
                             color = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.padding(start = 20.dp, bottom = 10.dp),
                         )
                         Column(
                             modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(ToolsGroupGap),
+                            verticalArrangement = Arrangement.spacedBy(ExpressiveShapeTokens.GroupedGap),
                         ) {
                             ToolsNavigationTile(
                                 title = stringResource(R.string.tools_network_info_title),
                                 subtitle = stringResource(R.string.tools_network_info_subtitle),
-                                shape = toolsTileShape(index = 0, count = 3),
+                                shape = expressiveGroupedTileShape(index = 0, count = 3),
                                 onClick = onOpenNetworkInfo,
                                 testTag = "tools_tile_network_info",
                             )
                             ToolsNavigationTile(
                                 title = stringResource(R.string.tools_dns_benchmark_title),
                                 subtitle = stringResource(R.string.tools_dns_benchmark_subtitle),
-                                shape = toolsTileShape(index = 1, count = 3),
+                                shape = expressiveGroupedTileShape(index = 1, count = 3),
                                 onClick = onOpenDnsBenchmark,
                                 testTag = "tools_tile_dns_benchmark",
                             )
                             ToolsNavigationTile(
                                 title = stringResource(R.string.tools_extended_test_title),
                                 subtitle = stringResource(R.string.tools_extended_test_subtitle),
-                                shape = toolsTileShape(index = 2, count = 3),
+                                shape = expressiveGroupedTileShape(index = 2, count = 3),
                                 onClick = onOpenExtendedTest,
                                 testTag = "tools_tile_extended_test",
                             )

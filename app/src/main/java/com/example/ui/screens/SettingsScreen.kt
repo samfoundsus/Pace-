@@ -52,29 +52,15 @@ import com.example.R
 import com.example.data.settings.SpeedUnit
 import com.example.data.settings.ThemeMode
 import com.example.data.settings.UserSettings
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.ui.graphics.Color
 import com.example.ui.components.TabScreenHeader
 import com.example.ui.components.TabScreenHeaderDefaults
-
-private val GroupOuterCorner = 28.dp
-private val GroupInnerCorner = 4.dp
-private val GroupTileGap = 2.dp
-
-private fun groupTileShape(index: Int, count: Int): Shape = when {
-    count <= 1 -> RoundedCornerShape(GroupOuterCorner)
-    index == 0 -> RoundedCornerShape(
-        topStart = GroupOuterCorner,
-        topEnd = GroupOuterCorner,
-        bottomStart = GroupInnerCorner,
-        bottomEnd = GroupInnerCorner,
-    )
-    index == count - 1 -> RoundedCornerShape(
-        topStart = GroupInnerCorner,
-        topEnd = GroupInnerCorner,
-        bottomStart = GroupOuterCorner,
-        bottomEnd = GroupOuterCorner,
-    )
-    else -> RoundedCornerShape(GroupInnerCorner)
-}
+import com.example.ui.theme.ExpressiveShapeTokens
+import com.example.ui.theme.LocalAnimationsEnabled
+import com.example.ui.theme.expressiveGroupedTileShape
 
 @Composable
 fun SettingsScreen(
@@ -180,7 +166,7 @@ fun SettingsScreen(
                         SettingsChoiceTile(
                             title = stringResource(R.string.settings_theme_label),
                             summary = themeSummary,
-                            shape = groupTileShape(index = 0, count = 2),
+                            shape = expressiveGroupedTileShape(index = 0, count = 2),
                             onClick = { showThemeDialog = true },
                             testTag = "settings_theme_row",
                         )
@@ -194,7 +180,7 @@ fun SettingsScreen(
                             },
                             checked = supportsDynamicColor && settings.dynamicColor,
                             enabled = supportsDynamicColor,
-                            shape = groupTileShape(index = 1, count = 2),
+                            shape = expressiveGroupedTileShape(index = 1, count = 2),
                             onCheckedChange = onDynamicColorChange,
                             testTag = "switch_dynamic_color",
                         )
@@ -206,7 +192,7 @@ fun SettingsScreen(
                         SettingsChoiceTile(
                             title = stringResource(R.string.settings_units_label),
                             summary = unitSummary,
-                            shape = groupTileShape(index = 0, count = 4),
+                            shape = expressiveGroupedTileShape(index = 0, count = 4),
                             onClick = { showUnitsDialog = true },
                             testTag = "settings_units_row",
                         )
@@ -216,7 +202,7 @@ fun SettingsScreen(
                             summary = stringResource(R.string.settings_lite_mode_subtitle),
                             checked = settings.liteMode,
                             enabled = true,
-                            shape = groupTileShape(index = 1, count = 4),
+                            shape = expressiveGroupedTileShape(index = 1, count = 4),
                             onCheckedChange = onLiteModeChange,
                             testTag = "switch_lite_mode",
                         )
@@ -226,7 +212,7 @@ fun SettingsScreen(
                             summary = stringResource(R.string.settings_haptics_subtitle),
                             checked = settings.hapticFeedback,
                             enabled = true,
-                            shape = groupTileShape(index = 2, count = 4),
+                            shape = expressiveGroupedTileShape(index = 2, count = 4),
                             onCheckedChange = onHapticFeedbackChange,
                             testTag = "switch_haptic_feedback",
                         )
@@ -236,7 +222,7 @@ fun SettingsScreen(
                             summary = stringResource(R.string.settings_community_servers_subtitle),
                             checked = settings.includeCommunityServers,
                             enabled = true,
-                            shape = groupTileShape(index = 3, count = 4),
+                            shape = expressiveGroupedTileShape(index = 3, count = 4),
                             onCheckedChange = onIncludeCommunityServersChange,
                             testTag = "switch_include_community_servers",
                         )
@@ -250,7 +236,7 @@ fun SettingsScreen(
                             summary = stringResource(R.string.settings_mobile_warning_subtitle),
                             checked = settings.mobileDataWarning,
                             enabled = true,
-                            shape = groupTileShape(index = 0, count = 1),
+                            shape = expressiveGroupedTileShape(index = 0, count = 1),
                             onCheckedChange = onMobileDataWarningChange,
                             testTag = "switch_mobile_data_warning",
                         )
@@ -262,7 +248,7 @@ fun SettingsScreen(
                         SettingsInfoTile(
                             title = stringResource(R.string.settings_privacy_title),
                             body = stringResource(R.string.settings_privacy_body),
-                            shape = groupTileShape(index = 0, count = 1),
+                            shape = expressiveGroupedTileShape(index = 0, count = 1),
                             testTag = "settings_privacy_tile",
                         )
                     }
@@ -274,7 +260,7 @@ fun SettingsScreen(
                             SettingsChoiceTile(
                                 title = stringResource(R.string.settings_last_crash_report_title),
                                 summary = stringResource(R.string.settings_last_crash_report_summary),
-                                shape = groupTileShape(index = 0, count = 1),
+                                shape = expressiveGroupedTileShape(index = 0, count = 1),
                                 onClick = onOpenCrashReport,
                                 showChevron = true,
                                 testTag = "settings_last_crash_report_row",
@@ -310,13 +296,13 @@ private fun SettingsSection(
     ) {
         Text(
             text = title,
-            style = MaterialTheme.typography.labelLarge,
+            style = MaterialTheme.typography.labelLargeEmphasized,
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.padding(start = 20.dp, bottom = 10.dp),
         )
         Column(
             modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(GroupTileGap),
+            verticalArrangement = Arrangement.spacedBy(ExpressiveShapeTokens.GroupedGap),
         ) {
             content()
         }
@@ -494,45 +480,91 @@ private fun <T> RadioChoiceDialog(
     onDismiss: () -> Unit,
     tagPrefix: String,
 ) {
+    val animationsEnabled = LocalAnimationsEnabled.current
+    val spatialSpec = if (animationsEnabled) {
+        MaterialTheme.motionScheme.defaultSpatialSpec<androidx.compose.ui.unit.Dp>()
+    } else {
+        snap()
+    }
+    val effectsSpec = if (animationsEnabled) {
+        MaterialTheme.motionScheme.defaultEffectsSpec<Color>()
+    } else {
+        snap()
+    }
+
     AlertDialog(
         onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(28.dp),
+        shape = RoundedCornerShape(ExpressiveShapeTokens.GroupedOuterCorner),
         title = {
             Text(
                 text = title,
-                style = MaterialTheme.typography.headlineSmall,
+                style = MaterialTheme.typography.headlineSmallEmphasized,
             )
         },
         text = {
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 options.forEach { (value, label) ->
                     val isSelected = value == selected
-                    Row(
+                    val cornerRadius by animateDpAsState(
+                        targetValue = if (isSelected) {
+                            ExpressiveShapeTokens.SelectedOptionCorner
+                        } else {
+                            ExpressiveShapeTokens.UnselectedOptionCorner
+                        },
+                        animationSpec = spatialSpec,
+                        label = "radio_option_corner",
+                    )
+                    val containerColor by animateColorAsState(
+                        targetValue = if (isSelected) {
+                            MaterialTheme.colorScheme.secondaryContainer
+                        } else {
+                            Color.Transparent
+                        },
+                        animationSpec = effectsSpec,
+                        label = "radio_option_container",
+                    )
+                    val optionShape = RoundedCornerShape(cornerRadius)
+                    Surface(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
+                            .clip(optionShape)
                             .clickable(
                                 role = Role.RadioButton,
                                 onClick = { onSelect(value) },
                             )
-                            .heightIn(min = 52.dp)
-                            .padding(horizontal = 8.dp, vertical = 6.dp)
                             .testTag("${tagPrefix}_${value.toString().lowercase()}"),
-                        verticalAlignment = Alignment.CenterVertically,
+                        shape = optionShape,
+                        color = containerColor,
                     ) {
-                        RadioButton(
-                            selected = isSelected,
-                            onClick = null,
-                        )
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Text(
-                            text = label,
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 52.dp)
+                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(
+                                selected = isSelected,
+                                onClick = null,
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Text(
+                                text = label,
+                                style = if (isSelected) {
+                                    MaterialTheme.typography.bodyLargeEmphasized
+                                } else {
+                                    MaterialTheme.typography.bodyLarge
+                                },
+                                color = if (isSelected) {
+                                    MaterialTheme.colorScheme.onSecondaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                },
+                            )
+                        }
                     }
                 }
             }

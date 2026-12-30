@@ -9,7 +9,7 @@ plugins {
 
 android {
   namespace = "com.example"
-  compileSdk { version = release(36) { minorApiLevel = 1 } }
+  compileSdk { version = release(37) }
 
   defaultConfig {
     applicationId = "dev.aryaveer.pace"
@@ -75,6 +75,10 @@ android {
         "/META-INF/*.version",
         "/META-INF/CHANGES",
         "/META-INF/README.md",
+        "/META-INF/LICENSE*",
+        "/META-INF/NOTICE*",
+        "/META-INF/DEPENDENCIES",
+        "/META-INF/androidx/**/LICENSE.txt",
         "DebugProbesKt.bin",
         "kotlin-tooling-metadata.json",
       )

@@ -1,8 +1,13 @@
 package com.example.ui.components
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -26,7 +31,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -41,13 +48,22 @@ import com.example.data.models.TestStage
 import com.example.data.settings.SpeedUnit
 import com.example.ui.theme.DownloadColor
 import com.example.ui.theme.GaugeValueTextStyle
+import com.example.ui.theme.LocalAnimationsEnabled
 import com.example.ui.theme.UploadColor
 import com.example.viewmodel.GaugeDisplayMetric
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 private const val GAUGE_START_ANGLE = 135f
 private const val GAUGE_SWEEP_ANGLE = 270f
-private val GAUGE_STROKE_WIDTH = 16.dp
+private const val WAVE_SEGMENT_STEP_DEG = 2.5f
+private const val WAVE_FREQUENCY = 10f
+private val GAUGE_STROKE_WIDTH = 18.dp
+private val GAUGE_WAVE_AMPLITUDE = 3.2.dp
 private val SPEED_SCALE_STOPS = doubleArrayOf(0.0, 5.0, 10.0, 25.0, 50.0, 100.0, 250.0, 500.0, 1000.0)
+private const val TWO_PI = (2.0 * PI).toFloat()
+private const val DEG_TO_RAD = (PI / 180.0).toFloat()
 
 /**
  * Maps Mbps onto [0f, 1f] using a piecewise perceptual scale so both 10 Mbps mobile links
@@ -81,6 +97,8 @@ fun SpeedGauge(
     onToggleMetric: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
+    val animationsEnabled = LocalAnimationsEnabled.current
+    val isRunning = stage == TestStage.PING || stage == TestStage.DOWNLOAD || stage == TestStage.UPLOAD
     val isCompletedToggleable = stage == TestStage.COMPLETED && onToggleMetric != null
 
     val targetFraction = when (stage) {
@@ -89,27 +107,81 @@ fun SpeedGauge(
         TestStage.IDLE -> 0f
     }
 
-    // Keep State<Float> reference and defer reading .value to Canvas draw phase so animation frames
-    // never trigger recomposition of the gauge container or text children.
+    // Critically damped spring so the arc feels fluid with zero overshoot past 100%.
     val animatedFractionState = animateFloatAsState(
         targetValue = targetFraction,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = Spring.StiffnessLow,
-        ),
+        animationSpec = if (animationsEnabled) {
+            spring(
+                dampingRatio = Spring.DampingRatioNoBouncy,
+                stiffness = Spring.StiffnessLow,
+            )
+        } else {
+            snap()
+        },
         label = "gaugeFraction",
     )
 
+    // Smooth numeric readout for active test phases; snap instantly if animations are off.
+    val numericTarget = if (stage == TestStage.PING && livePingMs != null) {
+        livePingMs.toFloat()
+    } else {
+        speedMbps.toFloat()
+    }
+    val animatedDisplayValue by animateFloatAsState(
+        targetValue = numericTarget,
+        animationSpec = if (animationsEnabled) {
+            spring(
+                dampingRatio = Spring.DampingRatioNoBouncy,
+                stiffness = Spring.StiffnessMediumLow,
+            )
+        } else {
+            snap()
+        },
+        label = "gaugeDisplayValue",
+    )
+
+    // Gentle M3 Expressive wave amplitude active only while running, fading smoothly to 0 when stopped.
+    val waveAmplitudeFactorState = animateFloatAsState(
+        targetValue = if (isRunning && animationsEnabled) 1f else 0f,
+        animationSpec = if (animationsEnabled) {
+            MaterialTheme.motionScheme.defaultEffectsSpec()
+        } else {
+            snap()
+        },
+        label = "gaugeWaveAmplitude",
+    )
+
+    val wavePhaseState = if (isRunning && animationsEnabled) {
+        val infiniteTransition = rememberInfiniteTransition(label = "gaugeWavePhase")
+        infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = TWO_PI,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1500, easing = LinearEasing),
+            ),
+            label = "gaugeWavePhaseValue",
+        )
+    } else {
+        null
+    }
+
     val density = LocalDensity.current
     val strokeWidthPx = remember(density) { with(density) { GAUGE_STROKE_WIDTH.toPx() } }
+    val maxWaveAmplitudePx = remember(density) { with(density) { GAUGE_WAVE_AMPLITUDE.toPx() } }
     val strokeStyle = remember(strokeWidthPx) {
+        Stroke(width = strokeWidthPx, cap = StrokeCap.Round, join = StrokeJoin.Round)
+    }
+    val trackStrokeStyle = remember(strokeWidthPx) {
         Stroke(width = strokeWidthPx, cap = StrokeCap.Round)
     }
+    // Pre-allocated Path reused across draw frames — zero allocations in draw code.
+    val wavePath = remember { Path() }
 
     val downloadColor = DownloadColor
     val uploadColor = UploadColor
     val defaultStageLabelColor = MaterialTheme.colorScheme.onSurfaceVariant
     val defaultValueColor = MaterialTheme.colorScheme.onSurface
+    val effectsSpec = MaterialTheme.motionScheme.defaultEffectsSpec<androidx.compose.ui.graphics.Color>()
 
     val targetArcColor = when {
         stage == TestStage.DOWNLOAD -> downloadColor
@@ -137,23 +209,30 @@ fun SpeedGauge(
 
     val progressColor by animateColorAsState(
         targetValue = targetArcColor,
-        animationSpec = tween(durationMillis = 280),
+        animationSpec = if (animationsEnabled) effectsSpec else snap(),
         label = "gaugeArcColor",
     )
     val stageLabelColor by animateColorAsState(
         targetValue = targetStageLabelColor,
-        animationSpec = tween(durationMillis = 280),
+        animationSpec = if (animationsEnabled) effectsSpec else snap(),
         label = "gaugeStageLabelColor",
     )
     val valueTextColor by animateColorAsState(
         targetValue = targetValueColor,
-        animationSpec = tween(durationMillis = 280),
+        animationSpec = if (animationsEnabled) effectsSpec else snap(),
         label = "gaugeValueTextColor",
     )
 
-    val trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f)
+    val trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
 
     val formattedSpeed = formatSpeedValue(speedMbps, speedUnit)
+    val displaySpeed = if (stage == TestStage.PING && livePingMs != null) {
+        formatLatencyReadout(animatedDisplayValue.toDouble().coerceAtLeast(0.0))
+    } else if (isRunning) {
+        formatSpeedValue(animatedDisplayValue.toDouble().coerceAtLeast(0.0), speedUnit)
+    } else {
+        formattedSpeed
+    }
     val unitLabel = speedUnitLabel(speedUnit)
     val gaugeCd = stringResource(R.string.cd_speed_gauge, formattedSpeed, unitLabel)
 
@@ -186,7 +265,7 @@ fun SpeedGauge(
 
     Box(
         modifier = modifier
-            .sizeIn(minWidth = 224.dp, maxWidth = 264.dp, minHeight = 224.dp, maxHeight = 264.dp)
+            .sizeIn(minWidth = 232.dp, maxWidth = 272.dp, minHeight = 232.dp, maxHeight = 272.dp)
             .aspectRatio(1f)
             .then(tapModifier)
             .testTag("speed_gauge")
@@ -194,10 +273,13 @@ fun SpeedGauge(
         contentAlignment = Alignment.Center,
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
-            val inset = strokeWidthPx / 2f
+            val inset = strokeWidthPx / 2f + maxWaveAmplitudePx
             val arcDiameter = (size.minDimension - inset * 2f).coerceAtLeast(0f)
             val topLeft = Offset((size.width - arcDiameter) / 2f, (size.height - arcDiameter) / 2f)
             val arcSize = Size(arcDiameter, arcDiameter)
+            val centerX = size.width * 0.5f
+            val centerY = size.height * 0.5f
+            val baseRadius = arcDiameter * 0.5f
 
             drawArc(
                 color = trackColor,
@@ -206,21 +288,53 @@ fun SpeedGauge(
                 useCenter = false,
                 topLeft = topLeft,
                 size = arcSize,
-                style = strokeStyle,
+                style = trackStrokeStyle,
             )
 
             val sweep = (GAUGE_SWEEP_ANGLE * animatedFractionState.value)
                 .coerceIn(0f, GAUGE_SWEEP_ANGLE)
             if (sweep > 0.5f) {
-                drawArc(
-                    color = progressColor,
-                    startAngle = GAUGE_START_ANGLE,
-                    sweepAngle = sweep,
-                    useCenter = false,
-                    topLeft = topLeft,
-                    size = arcSize,
-                    style = strokeStyle,
-                )
+                val ampFactor = waveAmplitudeFactorState.value
+                val phase = wavePhaseState?.value ?: 0f
+
+                if (ampFactor > 0.02f && sweep > 4f) {
+                    wavePath.reset()
+                    val stepCount = (sweep / WAVE_SEGMENT_STEP_DEG).toInt().coerceAtLeast(2)
+                    val endDeg = sweep
+                    // Taper the wave smoothly in across the arc and peak gently toward the leading end.
+                    for (i in 0..stepCount) {
+                        val t = i.toFloat() / stepCount.toFloat()
+                        val relDeg = t * endDeg
+                        val angleRad = (GAUGE_START_ANGLE + relDeg) * DEG_TO_RAD
+                        // Subtle envelope: steady flat body with a gentle wave along the leading half.
+                        val envelope = ((t - 0.35f) / 0.65f).coerceIn(0f, 1f)
+                        val waveOffset = sin(t * WAVE_FREQUENCY - phase) *
+                            maxWaveAmplitudePx * ampFactor * envelope
+                        val r = baseRadius + waveOffset
+                        val x = centerX + r * cos(angleRad)
+                        val y = centerY + r * sin(angleRad)
+                        if (i == 0) {
+                            wavePath.moveTo(x, y)
+                        } else {
+                            wavePath.lineTo(x, y)
+                        }
+                    }
+                    drawPath(
+                        path = wavePath,
+                        color = progressColor,
+                        style = strokeStyle,
+                    )
+                } else {
+                    drawArc(
+                        color = progressColor,
+                        startAngle = GAUGE_START_ANGLE,
+                        sweepAngle = sweep,
+                        useCenter = false,
+                        topLeft = topLeft,
+                        size = arcSize,
+                        style = trackStrokeStyle,
+                    )
+                }
             }
         }
 
@@ -230,7 +344,7 @@ fun SpeedGauge(
         ) {
             Text(
                 text = stageCaption,
-                style = MaterialTheme.typography.labelMedium,
+                style = MaterialTheme.typography.labelLargeEmphasized,
                 color = stageLabelColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -239,11 +353,6 @@ fun SpeedGauge(
 
             Spacer(modifier = Modifier.height(6.dp))
 
-            val primaryValue = if (stage == TestStage.PING && livePingMs != null) {
-                formatLatencyReadout(livePingMs)
-            } else {
-                formattedSpeed
-            }
             val primaryUnit = if (stage == TestStage.PING && livePingMs != null) {
                 stringResource(R.string.unit_ms)
             } else {
@@ -251,7 +360,7 @@ fun SpeedGauge(
             }
 
             Text(
-                text = primaryValue,
+                text = displaySpeed,
                 style = GaugeValueTextStyle,
                 color = valueTextColor,
                 maxLines = 1,

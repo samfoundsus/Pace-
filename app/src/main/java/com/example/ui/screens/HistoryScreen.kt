@@ -60,8 +60,12 @@ import com.example.ui.components.formatLatencyReadout
 import com.example.ui.components.formatSpeedValue
 import com.example.ui.components.formatTimestampMedium
 import com.example.ui.components.speedUnitLabel
+import androidx.compose.animation.core.snap
+import androidx.compose.ui.unit.IntOffset
 import com.example.ui.theme.DownloadColor
+import com.example.ui.theme.ExpressiveShapeTokens
 import com.example.ui.theme.JetBrainsMono
+import com.example.ui.theme.LocalAnimationsEnabled
 import com.example.ui.theme.UploadColor
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -83,7 +87,7 @@ fun HistoryScreen(
             title = {
                 Text(
                     text = stringResource(R.string.history_clear_dialog_title),
-                    style = MaterialTheme.typography.headlineSmall,
+                    style = MaterialTheme.typography.headlineSmallEmphasized,
                 )
             },
             text = {
@@ -99,6 +103,10 @@ fun HistoryScreen(
                         showClearDialog = false
                         onClearAll()
                     },
+                    shapes = ButtonDefaults.shapes(
+                        shape = RoundedCornerShape(50),
+                        pressedShape = RoundedCornerShape(ExpressiveShapeTokens.ActionPressedCorner),
+                    ),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.error,
                         contentColor = MaterialTheme.colorScheme.onError,
@@ -158,6 +166,17 @@ fun HistoryScreen(
                         .padding(horizontal = 20.dp),
                 )
             } else {
+                val animationsEnabled = LocalAnimationsEnabled.current
+                val placementSpec = if (animationsEnabled) {
+                    MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
+                } else {
+                    snap()
+                }
+                val fadeSpec = if (animationsEnabled) {
+                    MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+                } else {
+                    snap()
+                }
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -188,13 +207,18 @@ fun HistoryScreen(
 
                         SwipeToDismissBox(
                             state = dismissState,
+                            modifier = Modifier.animateItem(
+                                fadeInSpec = fadeSpec,
+                                placementSpec = placementSpec,
+                                fadeOutSpec = fadeSpec,
+                            ),
                             enableDismissFromStartToEnd = false,
                             enableDismissFromEndToStart = true,
                             backgroundContent = {
                                 Box(
                                     modifier = Modifier
                                         .fillMaxSize()
-                                        .clip(RoundedCornerShape(24.dp))
+                                        .clip(RoundedCornerShape(ExpressiveShapeTokens.GroupedOuterCorner))
                                         .background(MaterialTheme.colorScheme.errorContainer)
                                         .padding(horizontal = 24.dp),
                                     contentAlignment = Alignment.CenterEnd,
@@ -261,12 +285,11 @@ private fun HistoryResultCard(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
+            .clip(RoundedCornerShape(ExpressiveShapeTokens.GroupedOuterCorner))
             .clickable(onClick = onClick)
             .testTag("history_item_card_${result.id}"),
-        shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        tonalElevation = 1.dp,
+        shape = RoundedCornerShape(ExpressiveShapeTokens.GroupedOuterCorner),
+        color = MaterialTheme.colorScheme.surfaceContainer,
     ) {
         Column(
             modifier = Modifier
@@ -455,7 +478,7 @@ private fun HistoryEmptyState(
             Spacer(modifier = Modifier.height(20.dp))
             Text(
                 text = stringResource(R.string.history_empty_title),
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.titleLargeEmphasized,
                 color = MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center,
             )

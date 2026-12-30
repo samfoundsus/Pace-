@@ -20,10 +20,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -59,31 +60,14 @@ import com.example.ui.components.openLocationSettings
 import com.example.ui.components.rememberPhoneStatePermissionLauncher
 import com.example.ui.components.rememberWifiLocationPermissionLauncher
 import com.example.ui.components.resolveWifiNameAccessIssue
+import com.example.ui.theme.ExpressiveShapeTokens
 import com.example.ui.theme.JetBrainsMono
+import com.example.ui.theme.expressiveGroupedTileShape
 import com.example.viewmodel.NetworkInfoUiState
 
-private val InfoOuterCorner = 28.dp
-private val InfoInnerCorner = 4.dp
-private val InfoTileGap = 2.dp
+private fun infoTileShape(index: Int, count: Int): Shape = expressiveGroupedTileShape(index, count)
 
-private fun infoTileShape(index: Int, count: Int): Shape = when {
-    count <= 1 -> RoundedCornerShape(InfoOuterCorner)
-    index == 0 -> RoundedCornerShape(
-        topStart = InfoOuterCorner,
-        topEnd = InfoOuterCorner,
-        bottomStart = InfoInnerCorner,
-        bottomEnd = InfoInnerCorner,
-    )
-    index == count - 1 -> RoundedCornerShape(
-        topStart = InfoInnerCorner,
-        topEnd = InfoInnerCorner,
-        bottomStart = InfoOuterCorner,
-        bottomEnd = InfoOuterCorner,
-    )
-    else -> RoundedCornerShape(InfoInnerCorner)
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun NetworkInfoScreen(
     uiState: NetworkInfoUiState,
@@ -204,7 +188,7 @@ fun NetworkInfoScreen(
                 title = {
                     Text(
                         text = stringResource(R.string.network_info_title),
-                        style = MaterialTheme.typography.titleLarge,
+                        style = MaterialTheme.typography.titleLargeEmphasized,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -396,15 +380,14 @@ fun NetworkInfoScreen(
                         ) {
                             Text(
                                 text = stringResource(R.string.network_info_section_internet),
-                                style = MaterialTheme.typography.labelLarge,
+                                style = MaterialTheme.typography.labelLargeEmphasized,
                                 color = MaterialTheme.colorScheme.primary,
                             )
                             if (uiState.isLoadingInternetInfo) {
-                                CircularProgressIndicator(
+                                LoadingIndicator(
                                     modifier = Modifier
-                                        .size(14.dp)
+                                        .size(20.dp)
                                         .testTag("network_info_internet_loading"),
-                                    strokeWidth = 2.dp,
                                     color = MaterialTheme.colorScheme.primary,
                                 )
                             }
@@ -412,7 +395,7 @@ fun NetworkInfoScreen(
 
                         Column(
                             modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(InfoTileGap),
+                            verticalArrangement = Arrangement.spacedBy(ExpressiveShapeTokens.GroupedGap),
                         ) {
                             InfoValueTile(
                                 label = stringResource(R.string.network_info_public_ip),
@@ -470,13 +453,13 @@ private fun InfoSection(
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
             text = title,
-            style = MaterialTheme.typography.labelLarge,
+            style = MaterialTheme.typography.labelLargeEmphasized,
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.padding(start = 20.dp, bottom = 10.dp),
         )
         Column(
             modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(InfoTileGap),
+            verticalArrangement = Arrangement.spacedBy(ExpressiveShapeTokens.GroupedGap),
         ) {
             content()
         }

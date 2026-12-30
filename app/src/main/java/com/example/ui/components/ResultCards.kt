@@ -61,9 +61,8 @@ fun OoklaLatencyRow(
             .fillMaxWidth()
             .testTag("ookla_latency_row")
             .semantics { contentDescription = rowCd },
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(28.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
-        tonalElevation = 1.dp,
     ) {
         Row(
             modifier = Modifier
@@ -257,9 +256,8 @@ private fun MetricResultCard(
 ) {
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(28.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
-        tonalElevation = 1.dp,
     ) {
         Column(
             modifier = Modifier

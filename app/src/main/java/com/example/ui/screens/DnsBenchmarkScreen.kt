@@ -1,8 +1,9 @@
 package com.example.ui.screens
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,9 +30,11 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -44,7 +47,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -55,30 +57,14 @@ import com.example.engine.tools.DnsResolverId
 import com.example.engine.tools.DnsResolverResult
 import com.example.engine.tools.DnsResolverStatus
 import com.example.ui.components.SpeedTestIcons
+import com.example.ui.theme.ExpressiveShapeTokens
 import com.example.ui.theme.JetBrainsMono
+import com.example.ui.theme.LocalAnimationsEnabled
+import com.example.ui.theme.expressiveGroupedTileShape
 import com.example.viewmodel.DnsBenchmarkUiState
 import java.util.Locale
 
-private val DnsOuterCorner = 28.dp
-private val DnsInnerCorner = 4.dp
-private val DnsTileGap = 2.dp
-
-private fun dnsTileShape(index: Int, count: Int): Shape = when {
-    count <= 1 -> RoundedCornerShape(DnsOuterCorner)
-    index == 0 -> RoundedCornerShape(
-        topStart = DnsOuterCorner,
-        topEnd = DnsOuterCorner,
-        bottomStart = DnsInnerCorner,
-        bottomEnd = DnsInnerCorner,
-    )
-    index == count - 1 -> RoundedCornerShape(
-        topStart = DnsInnerCorner,
-        topEnd = DnsInnerCorner,
-        bottomStart = DnsOuterCorner,
-        bottomEnd = DnsOuterCorner,
-    )
-    else -> RoundedCornerShape(DnsInnerCorner)
-}
+private fun dnsTileShape(index: Int, count: Int): Shape = expressiveGroupedTileShape(index, count)
 
 internal fun formatDnsMedianMs(medianMs: Double?): String? {
     if (medianMs == null || !medianMs.isFinite() || medianMs <= 0.0) return null
@@ -113,7 +99,7 @@ fun DnsBenchmarkScreen(
                 title = {
                     Text(
                         text = stringResource(R.string.dns_benchmark_title),
-                        style = MaterialTheme.typography.titleLarge,
+                        style = MaterialTheme.typography.titleLargeEmphasized,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -196,13 +182,9 @@ fun DnsBenchmarkScreen(
                                     color = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.testTag("dns_progress_label"),
                                 )
-                                LinearProgressIndicator(
+                                LinearWavyProgressIndicator(
                                     progress = { progress.coerceIn(0.08f, 1f) },
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(6.dp)
-                                        .clip(RoundedCornerShape(50)),
-                                    strokeCap = StrokeCap.Round,
+                                    modifier = Modifier.fillMaxWidth(),
                                     color = MaterialTheme.colorScheme.primary,
                                     trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                                 )
@@ -215,7 +197,7 @@ fun DnsBenchmarkScreen(
                 item(key = "dns_results_group") {
                     Column(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(DnsTileGap),
+                        verticalArrangement = Arrangement.spacedBy(ExpressiveShapeTokens.GroupedGap),
                     ) {
                         rankedResults.forEachIndexed { index, item ->
                             DnsResolverRow(
@@ -247,7 +229,7 @@ fun DnsBenchmarkScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("dns_howto_card"),
-                        shape = RoundedCornerShape(DnsOuterCorner),
+                        shape = RoundedCornerShape(ExpressiveShapeTokens.GroupedOuterCorner),
                         color = MaterialTheme.colorScheme.surfaceContainer,
                     ) {
                         Column(
@@ -320,12 +302,17 @@ private fun DnsActionButton(
     onCancelClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val animationsEnabled = LocalAnimationsEnabled.current
+    val effectsSpec = MaterialTheme.motionScheme.defaultEffectsSpec<androidx.compose.ui.graphics.Color>()
+    val spatialSpec = MaterialTheme.motionScheme.fastSpatialSpec<androidx.compose.ui.unit.Dp>()
+
     val containerColor by animateColorAsState(
         targetValue = if (isRunning) {
             MaterialTheme.colorScheme.errorContainer
         } else {
             MaterialTheme.colorScheme.primary
         },
+        animationSpec = if (animationsEnabled) effectsSpec else snap(),
         label = "dnsBtnContainer",
     )
     val contentColor by animateColorAsState(
@@ -334,7 +321,17 @@ private fun DnsActionButton(
         } else {
             MaterialTheme.colorScheme.onPrimary
         },
+        animationSpec = if (animationsEnabled) effectsSpec else snap(),
         label = "dnsBtnContent",
+    )
+    val cornerRadius by animateDpAsState(
+        targetValue = if (isRunning) {
+            ExpressiveShapeTokens.ActionMorphCorner
+        } else {
+            ExpressiveShapeTokens.ActionPillCorner
+        },
+        animationSpec = if (animationsEnabled) spatialSpec else snap(),
+        label = "dnsBtnCorner",
     )
 
     val label = when {
@@ -351,10 +348,13 @@ private fun DnsActionButton(
 
     Button(
         onClick = if (isRunning) onCancelClick else onRunClick,
+        shapes = ButtonDefaults.shapes(
+            shape = RoundedCornerShape(cornerRadius),
+            pressedShape = RoundedCornerShape(ExpressiveShapeTokens.ActionPressedCorner),
+        ),
         modifier = modifier
             .heightIn(min = 52.dp)
             .testTag(if (isRunning) "dns_cancel_button" else "dns_run_button"),
-        shape = RoundedCornerShape(26.dp),
         colors = ButtonDefaults.buttonColors(
             containerColor = containerColor,
             contentColor = contentColor,
@@ -369,11 +369,12 @@ private fun DnsActionButton(
         Spacer(modifier = Modifier.width(8.dp))
         Text(
             text = label,
-            style = MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.titleMediumEmphasized,
         )
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun DnsResolverRow(
     item: DnsResolverResult,
@@ -410,9 +411,10 @@ private fun DnsResolverRow(
         0f
     }
 
+    val animationsEnabled = LocalAnimationsEnabled.current
     val animatedFraction by animateFloatAsState(
         targetValue = targetBarFraction,
-        animationSpec = tween(durationMillis = 320),
+        animationSpec = if (animationsEnabled) MaterialTheme.motionScheme.defaultSpatialSpec() else snap(),
         label = "dnsBarFraction",
     )
 
@@ -483,19 +485,30 @@ private fun DnsResolverRow(
 
                 Spacer(modifier = Modifier.width(12.dp))
 
-                Text(
-                    text = valueText,
-                    style = if (item.status == DnsResolverStatus.COMPLETED && formattedMedian != null) {
-                        MaterialTheme.typography.titleSmall.copy(
-                            fontFamily = JetBrainsMono,
-                            fontWeight = FontWeight.SemiBold,
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (item.status == DnsResolverStatus.RUNNING) {
+                        LoadingIndicator(
+                            modifier = Modifier.size(20.dp),
+                            color = MaterialTheme.colorScheme.primary,
                         )
-                    } else {
-                        MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
-                    },
-                    color = valueColor,
-                    modifier = Modifier.testTag("dns_resolver_value_${item.id.name.lowercase()}"),
-                )
+                    }
+                    Text(
+                        text = valueText,
+                        style = if (item.status == DnsResolverStatus.COMPLETED && formattedMedian != null) {
+                            MaterialTheme.typography.titleSmall.copy(
+                                fontFamily = JetBrainsMono,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        } else {
+                            MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
+                        },
+                        color = valueColor,
+                        modifier = Modifier.testTag("dns_resolver_value_${item.id.name.lowercase()}"),
+                    )
+                }
             }
 
             // Simple horizontal bar per resolver
