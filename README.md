@@ -26,11 +26,9 @@ You need JDK 17 and the Android SDK. The minimum Android version is 8.0 (API 26)
 
 Run `./gradlew assembleDebug` and the APK ends up in `app/build/outputs/apk/debug/`.
 
-Every push to GitHub also builds a debug APK with GitHub Actions. Open the latest run under the Actions tab and download `pace-debug-apk` from the artifacts.
+## Automated releases
 
-## Signed release builds
-
-The workflow builds a signed release APK only when these repository secrets exist: `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS` and `KEY_PASSWORD`. Without them it just builds the debug APK. Never commit a keystore to the repo.
+Every push to `main` (outside Markdown-only edits) builds a signed release APK and publishes it as a GitHub Release. The version number bumps automatically from the latest release tag (`patch` by default, or pick `patch`, `minor`, or `major` from manual dispatch). Include `[skip ci]` in a commit message to skip a run.
 
 ## Notes
 

@@ -22,10 +22,10 @@ import androidx.compose.ui.unit.dp
  * titles sit at the exact same position on every device, font scale, and theme.
  */
 object TabScreenHeaderDefaults {
-    /** History's original 16dp top offset plus 20dp so the title sits comfortably below the status bar. */
-    val TopOffset = 36.dp
+    /** Shared top offset so titles sit cleanly below the status bar with no wasted empty space. */
+    val TopOffset = 28.dp
     val BottomSpacing = 12.dp
-    val HorizontalPadding = 20.dp
+    val HorizontalPadding = 16.dp
     val MinRowHeight = 48.dp
     val ActionSpacing = 8.dp
 

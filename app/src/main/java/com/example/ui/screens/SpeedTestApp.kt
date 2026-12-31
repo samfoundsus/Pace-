@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.view.HapticFeedbackConstants
 import androidx.annotation.StringRes
@@ -10,6 +12,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
@@ -37,8 +40,10 @@ import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ShortNavigationBar
 import androidx.compose.material3.ShortNavigationBarItem
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -82,6 +87,7 @@ import com.example.viewmodel.SettingsViewModel
 import com.example.viewmodel.SnackbarNotice
 import com.example.viewmodel.SpeedTestUiState
 import com.example.viewmodel.SpeedTestViewModel
+import com.example.viewmodel.UpdateUiState
 
 object SpeedTestRoutes {
     const val TEST = "test"
@@ -137,8 +143,32 @@ fun SpeedTestApp(
     val testUiState by speedTestViewModel.uiState.collectAsStateWithLifecycle()
     val historyItems by historyViewModel.historyItems.collectAsStateWithLifecycle()
     val hasCrashReport by settingsViewModel.hasCrashReport.collectAsStateWithLifecycle()
+    val updateUiState by settingsViewModel.updateUiState.collectAsStateWithLifecycle()
 
     val snackbarHostState = remember { SnackbarHostState() }
+    val updateAvailableMessage = stringResource(R.string.snackbar_update_available)
+    val updateActionLabel = stringResource(R.string.settings_check_updates_action)
+
+    LaunchedEffect(Unit) {
+        settingsViewModel.checkForUpdatesAutomaticallyIfDue()
+    }
+
+    LaunchedEffect(settingsViewModel, snackbarHostState, context, updateAvailableMessage, updateActionLabel) {
+        settingsViewModel.autoUpdateAvailable.collect { release ->
+            val result = snackbarHostState.showSnackbar(
+                message = updateAvailableMessage,
+                actionLabel = updateActionLabel,
+                duration = SnackbarDuration.Long,
+            )
+            if (result == SnackbarResult.ActionPerformed) {
+                runCatching {
+                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(release.apkDownloadUrl))
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    context.startActivity(intent)
+                }
+            }
+        }
+    }
 
     LaunchedEffect(speedTestViewModel, view) {
         speedTestViewModel.hapticEvents.collect { cue ->
@@ -270,6 +300,7 @@ fun SpeedTestApp(
                         testUiState = testUiState,
                         historyItems = historyItems,
                         hasCrashReport = hasCrashReport,
+                        updateUiState = updateUiState,
                         userSettings = userSettings,
                         animationsEnabled = animationsEnabled,
                         topLevelBottomPadding = 0.dp,
@@ -307,6 +338,7 @@ fun SpeedTestApp(
                     testUiState = testUiState,
                     historyItems = historyItems,
                     hasCrashReport = hasCrashReport,
+                    updateUiState = updateUiState,
                     userSettings = userSettings,
                     animationsEnabled = animationsEnabled,
                     topLevelBottomPadding = bottomBarClearance,
@@ -382,6 +414,7 @@ private fun SpeedTestNavHost(
     testUiState: SpeedTestUiState,
     historyItems: List<TestResult>,
     hasCrashReport: Boolean,
+    updateUiState: UpdateUiState,
     userSettings: UserSettings,
     animationsEnabled: Boolean,
     topLevelBottomPadding: Dp,
@@ -442,7 +475,8 @@ private fun SpeedTestNavHost(
                 slideOutHorizontally(animationSpec = navSpatialOffset) { -sharedAxisSlidePx } +
                     fadeOut(animationSpec = navExitEffects)
             } else {
-                fadeOut(animationSpec = navExitEffects)
+                fadeOut(animationSpec = navExitEffects) +
+                    scaleOut(targetScale = 0.97f, animationSpec = navSpatialScale)
             }
         },
         popEnterTransition = {
@@ -463,7 +497,8 @@ private fun SpeedTestNavHost(
                 slideOutHorizontally(animationSpec = navSpatialOffset) { sharedAxisSlidePx } +
                     fadeOut(animationSpec = navExitEffects)
             } else {
-                fadeOut(animationSpec = navExitEffects)
+                fadeOut(animationSpec = navExitEffects) +
+                    scaleOut(targetScale = 0.97f, animationSpec = navSpatialScale)
             }
         },
         modifier = modifier,
@@ -592,11 +627,15 @@ private fun SpeedTestNavHost(
                 settings = userSettings,
                 onThemeModeChange = settingsViewModel::setThemeMode,
                 onDynamicColorChange = settingsViewModel::setDynamicColor,
+                onContrastLevelChange = settingsViewModel::setContrastLevel,
                 onSpeedUnitChange = settingsViewModel::setSpeedUnit,
                 onLiteModeChange = settingsViewModel::setLiteMode,
                 onHapticFeedbackChange = settingsViewModel::setHapticFeedback,
                 onMobileDataWarningChange = settingsViewModel::setMobileDataWarning,
                 onIncludeCommunityServersChange = settingsViewModel::setIncludeCommunityServers,
+                onAutoCheckUpdatesChange = settingsViewModel::setAutoCheckUpdates,
+                updateUiState = updateUiState,
+                onCheckUpdatesClick = settingsViewModel::checkForUpdatesManually,
                 hasCrashReport = hasCrashReport,
                 onOpenCrashReport = { navController.navigate(SpeedTestRoutes.CRASH_REPORT) },
                 onRefreshCrashReport = settingsViewModel::refreshCrashReportState,

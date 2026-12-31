@@ -1,8 +1,11 @@
 package com.example.ui.components
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -20,6 +23,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -28,10 +32,12 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.server.ServerProfile
 import com.example.data.server.ServerSelectorUiState
+import com.example.ui.theme.ExpressiveShapeTokens
 import com.example.ui.theme.LocalAnimationsEnabled
 
 /**
@@ -50,14 +56,22 @@ fun ServerSelectorRow(
     modifier: Modifier = Modifier,
 ) {
     val animationsEnabled = LocalAnimationsEnabled.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
     val effectsSpec = MaterialTheme.motionScheme.defaultEffectsSpec<androidx.compose.ui.graphics.Color>()
+    val spatialSpec = MaterialTheme.motionScheme.fastSpatialSpec<Dp>()
     val valueText = resolveServerRowValue(
         selectorState = selectorState,
         activeTestServer = activeTestServer,
         isRunning = isRunning,
         isResolvingServer = isResolvingServer,
     )
-    val shape = RoundedCornerShape(50)
+    val cornerRadius by animateDpAsState(
+        targetValue = if (isPressed) ExpressiveShapeTokens.ActionPressedCorner else 26.dp,
+        animationSpec = if (animationsEnabled) spatialSpec else snap(),
+        label = "serverRowCorner",
+    )
+    val shape = RoundedCornerShape(cornerRadius)
     val containerColor by animateColorAsState(
         targetValue = if (isResolvingServer) {
             MaterialTheme.colorScheme.secondaryContainer
@@ -74,6 +88,8 @@ fun ServerSelectorRow(
             .clip(shape)
             .clickable(
                 enabled = !isRunning,
+                interactionSource = interactionSource,
+                indication = androidx.compose.material3.ripple(),
                 role = Role.Button,
                 onClick = onClick,
             )
@@ -104,7 +120,7 @@ fun ServerSelectorRow(
             }
             Text(
                 text = stringResource(R.string.server_row_label),
-                style = MaterialTheme.typography.labelLargeEmphasized,
+                style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
             )

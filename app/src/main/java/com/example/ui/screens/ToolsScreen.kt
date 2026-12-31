@@ -79,9 +79,9 @@ fun ToolsScreen(
                     Column(modifier = Modifier.fillMaxWidth()) {
                         Text(
                             text = stringResource(R.string.tools_section_diagnostics),
-                            style = MaterialTheme.typography.labelLargeEmphasized,
+                            style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(start = 20.dp, bottom = 10.dp),
+                            modifier = Modifier.padding(start = 16.dp, bottom = 10.dp),
                         )
                         Column(
                             modifier = Modifier.fillMaxWidth(),

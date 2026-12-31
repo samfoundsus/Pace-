@@ -1,0 +1,163 @@
+name: Publish Release APK
+
+on:
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - '**.md'
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Version part to bump
+        required: false
+        default: patch
+        type: choice
+        options:
+          - patch
+          - minor
+          - major
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: ${{ !contains(github.event.head_commit.message, '[skip ci]') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+      KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+      KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+      KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify signing configuration
+        run: |
+          missing=""
+          [ -z "${KEYSTORE_BASE64}" ] && missing="${missing} KEYSTORE_BASE64"
+          [ -z "${KEYSTORE_PASSWORD}" ] && missing="${missing} KEYSTORE_PASSWORD"
+          [ -z "${KEY_ALIAS}" ] && missing="${missing} KEY_ALIAS"
+          [ -z "${KEY_PASSWORD}" ] && missing="${missing} KEY_PASSWORD"
+          if [ -n "${missing}" ]; then
+            echo "::error::Missing required signing configuration:${missing}"
+            exit 1
+          fi
+
+      - name: Set up JDK 17 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Make Gradle wrapper executable
+        run: chmod +x gradlew
+
+      - name: Compute version
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUMP: ${{ github.event.inputs.bump || 'patch' }}
+        run: |
+          latest_tag="$(gh release list --repo "${{ github.repository }}" --limit 1 --json tagName --jq '.[0].tagName // ""' 2>/dev/null || echo "")"
+          clean_tag="${latest_tag#v}"
+          clean_tag="${clean_tag#V}"
+          if [[ "${clean_tag}" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+            major="${BASH_REMATCH[1]}"
+            minor="${BASH_REMATCH[2]}"
+            patch="${BASH_REMATCH[3]}"
+            case "${BUMP}" in
+              major)
+                major=$((major + 1))
+                minor=0
+                patch=0
+                ;;
+              minor)
+                minor=$((minor + 1))
+                patch=0
+                ;;
+              *)
+                patch=$((patch + 1))
+                ;;
+            esac
+            version_name="${major}.${minor}.${patch}"
+          else
+            version_name="1.0.${{ github.run_number }}"
+          fi
+          version_code=$(( $(date +%s) / 60 ))
+          echo "version_name=${version_name}" >> "${GITHUB_OUTPUT}"
+          echo "version_code=${version_code}" >> "${GITHUB_OUTPUT}"
+          echo "Computed version ${version_name} (code ${version_code})"
+
+      - name: Decode release keystore
+        run: |
+          KEYSTORE_FILE="${{ runner.temp }}/release.jks"
+          printf '%s' "${KEYSTORE_BASE64}" | tr -d '\n\r ' | base64 --decode > "${KEYSTORE_FILE}"
+          echo "KEYSTORE_PATH=${KEYSTORE_FILE}" >> "${GITHUB_ENV}"
+
+      - name: Build signed release APK
+        run: |
+          ./gradlew assembleRelease \
+            -PappVersionName="${{ steps.version.outputs.version_name }}" \
+            -PappVersionCode="${{ steps.version.outputs.version_code }}" \
+            -PgithubRepo="${{ github.repository }}"
+
+      - name: Verify APK signature and rename asset
+        id: apk
+        run: |
+          raw_apk="app/build/outputs/apk/release/app-release.apk"
+          if [ ! -f "${raw_apk}" ]; then
+            echo "::error::Signed release APK was not produced at ${raw_apk}"
+            exit 1
+          fi
+          apksigner_bin="$(find "${ANDROID_HOME}/build-tools" -name apksigner | sort -V | tail -n 1)"
+          if [ -z "${apksigner_bin}" ]; then
+            echo "::error::apksigner not found in ${ANDROID_HOME}/build-tools"
+            exit 1
+          fi
+          "${apksigner_bin}" verify --verbose "${raw_apk}"
+          asset_name="${{ github.event.repository.name }}-${{ steps.version.outputs.version_name }}.apk"
+          asset_path="${{ runner.temp }}/${asset_name}"
+          cp "${raw_apk}" "${asset_path}"
+          sha256="$(sha256sum "${asset_path}" | awk '{print $1}')"
+          size_bytes="$(stat -c%s "${asset_path}")"
+          echo "asset_name=${asset_name}" >> "${GITHUB_OUTPUT}"
+          echo "asset_path=${asset_path}" >> "${GITHUB_OUTPUT}"
+          echo "sha256=${sha256}" >> "${GITHUB_OUTPUT}"
+          echo "size_bytes=${size_bytes}" >> "${GITHUB_OUTPUT}"
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.version.outputs.version_name }}
+          name: v${{ steps.version.outputs.version_name }}
+          generate_release_notes: true
+          make_latest: "true"
+          files: ${{ steps.apk.outputs.asset_path }}
+          fail_on_unmatched_files: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Write job summary
+        if: success()
+        run: |
+          {
+            echo "## Release Published"
+            echo ""
+            echo "- **Version:** \`v${{ steps.version.outputs.version_name }}\` (code \`${{ steps.version.outputs.version_code }}\`)"
+            echo "- **Asset:** \`${{ steps.apk.outputs.asset_name }}\` (${{ steps.apk.outputs.size_bytes }} bytes)"
+            echo "- **SHA-256:** \`${{ steps.apk.outputs.sha256 }}\`"
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: Clean up temporary release keystore
+        if: always()
+        run: rm -f "${{ runner.temp }}/release.jks"

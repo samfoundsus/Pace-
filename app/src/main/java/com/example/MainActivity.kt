@@ -51,6 +51,7 @@ class MainActivity : ComponentActivity() {
             SpeedtestTheme(
                 darkTheme = useDarkTheme,
                 dynamicColor = userSettings.dynamicColor,
+                contrastLevel = userSettings.contrastLevel,
             ) {
                 SpeedTestApp(
                     userSettings = userSettings,

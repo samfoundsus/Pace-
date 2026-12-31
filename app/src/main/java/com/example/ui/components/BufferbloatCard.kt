@@ -112,7 +112,7 @@ fun BufferbloatCard(
                         } else {
                             stringResource(R.string.bufferbloat_grade_unavailable)
                         },
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                         color = gradeContentColor,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                     )

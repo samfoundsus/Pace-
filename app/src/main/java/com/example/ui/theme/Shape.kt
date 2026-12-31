@@ -6,30 +6,37 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
 
 /**
- * Material 3 Expressive shape scale with generous rounded geometry and crisp inner corners
- * for grouped tonal containers.
+ * Compact Expressive shape scale: generous 24–28dp outer corners, crisp 4dp inner corners,
+ * 4dp gap between grouped items, pill main actions, and compact 40dp/32dp controls.
  */
 object ExpressiveShapeTokens {
-    val GroupedOuterCorner = 28.dp
+    val GroupedOuterCorner = 24.dp
     val GroupedInnerCorner = 4.dp
-    val GroupedGap = 2.dp
+    val GroupedGap = 4.dp
     val SelectedOptionCorner = 20.dp
     val UnselectedOptionCorner = 12.dp
-    val ActionPillCorner = 32.dp
+    val ActionPillCorner = 24.dp
     val ActionMorphCorner = 16.dp
-    val ActionPressedCorner = 14.dp
+    val ActionPressedCorner = 12.dp
+    val SegmentHeight = 40.dp
+    val SegmentOuterCorner = 20.dp
+    val SegmentInnerCorner = 4.dp
+    val ChipHeight = 32.dp
+    val MainButtonHeight = 48.dp
+    val ScreenHorizontalPadding = 16.dp
+    val SectionSpacing = 24.dp
 }
 
 val SpeedTestShapes = Shapes(
-    extraSmall = RoundedCornerShape(10.dp),
-    small = RoundedCornerShape(14.dp),
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(12.dp),
     medium = RoundedCornerShape(20.dp),
-    large = RoundedCornerShape(28.dp),
-    extraLarge = RoundedCornerShape(32.dp),
+    large = RoundedCornerShape(24.dp),
+    extraLarge = RoundedCornerShape(28.dp),
 )
 
 /**
- * Expressive grouped list-tile shape with 28dp outer corners and 4dp inner corners.
+ * Expressive grouped list-tile shape with 24dp outer corners and 4dp inner corners.
  */
 fun expressiveGroupedTileShape(index: Int, count: Int): Shape = when {
     count <= 1 -> RoundedCornerShape(ExpressiveShapeTokens.GroupedOuterCorner)

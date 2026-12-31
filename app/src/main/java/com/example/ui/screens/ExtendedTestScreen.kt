@@ -192,7 +192,8 @@ fun ExtendedTestScreen(
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                         Row(
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             FilterChip(
@@ -200,8 +201,14 @@ fun ExtendedTestScreen(
                                 onClick = { onSelectDuration(ExtendedDuration.THIRTY_SECONDS) },
                                 enabled = !uiState.isRunning,
                                 shape = RoundedCornerShape(50),
-                                label = { Text(text = stringResource(R.string.extended_test_duration_30s)) },
+                                label = {
+                                    Text(
+                                        text = stringResource(R.string.extended_test_duration_30s),
+                                        style = MaterialTheme.typography.labelLarge,
+                                    )
+                                },
                                 modifier = Modifier
+                                    .weight(1f)
                                     .heightIn(min = 48.dp)
                                     .testTag("extended_duration_30s"),
                             )
@@ -210,8 +217,14 @@ fun ExtendedTestScreen(
                                 onClick = { onSelectDuration(ExtendedDuration.SIXTY_SECONDS) },
                                 enabled = !uiState.isRunning,
                                 shape = RoundedCornerShape(50),
-                                label = { Text(text = stringResource(R.string.extended_test_duration_60s)) },
+                                label = {
+                                    Text(
+                                        text = stringResource(R.string.extended_test_duration_60s),
+                                        style = MaterialTheme.typography.labelLarge,
+                                    )
+                                },
                                 modifier = Modifier
+                                    .weight(1f)
                                     .heightIn(min = 48.dp)
                                     .testTag("extended_duration_60s"),
                             )
@@ -327,7 +340,7 @@ fun ExtendedTestScreen(
                     ) {
                         Text(
                             text = stringResource(R.string.extended_test_summary_title),
-                            style = MaterialTheme.typography.labelLargeEmphasized,
+                            style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.padding(start = 8.dp),
                         )
@@ -516,7 +529,7 @@ private fun LivePhaseReadoutCard(
                     text = "${formatSpeedValue(uiState.liveSpeedMbps, speedUnit)} ${speedUnitLabel(speedUnit)}",
                     style = MaterialTheme.typography.titleMedium.copy(
                         fontFamily = JetBrainsMono,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                     ),
                     color = phaseColor,
                     maxLines = 1,

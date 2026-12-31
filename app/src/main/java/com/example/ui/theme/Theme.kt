@@ -1,17 +1,18 @@
 package com.example.ui.theme
 
 import android.content.Context
+import android.database.ContentObserver
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -27,76 +28,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.example.data.settings.ContrastLevel
 
 val LocalAnimationsEnabled = compositionLocalOf { true }
 
-private val FallbackLightColorScheme = lightColorScheme(
-    primary = ExpressiveBlue40,
-    onPrimary = ExpressiveBlueOn40,
-    primaryContainer = ExpressiveBlueContainer90,
-    onPrimaryContainer = ExpressiveBlueOnContainer10,
-    secondary = ExpressiveIris40,
-    onSecondary = ExpressiveIrisOn40,
-    secondaryContainer = ExpressiveIrisContainer90,
-    onSecondaryContainer = ExpressiveIrisOnContainer10,
-    tertiary = ExpressiveTeal40,
-    onTertiary = ExpressiveTealOn40,
-    tertiaryContainer = ExpressiveTealContainer90,
-    onTertiaryContainer = ExpressiveTealOnContainer10,
-    background = LightBackground,
-    onBackground = LightOnBackground,
-    surface = LightSurface,
-    onSurface = LightOnSurface,
-    surfaceVariant = LightSurfaceVariant,
-    onSurfaceVariant = LightOnSurfaceVariant,
-    surfaceContainerLowest = LightSurfaceContainerLowest,
-    surfaceContainerLow = LightSurfaceContainerLow,
-    surfaceContainer = LightSurfaceContainer,
-    surfaceContainerHigh = LightSurfaceContainerHigh,
-    surfaceContainerHighest = LightSurfaceContainerHighest,
-    outline = LightOutline,
-    outlineVariant = LightOutlineVariant,
-    error = LightError,
-    onError = LightOnError,
-    errorContainer = LightErrorContainer,
-    onErrorContainer = LightOnErrorContainer,
-)
-
-private val FallbackDarkColorScheme = darkColorScheme(
-    primary = ExpressiveBlue80,
-    onPrimary = ExpressiveBlueOn20,
-    primaryContainer = ExpressiveBlueContainer30,
-    onPrimaryContainer = ExpressiveBlueOnContainer90,
-    secondary = ExpressiveIris80,
-    onSecondary = ExpressiveIrisOn20,
-    secondaryContainer = ExpressiveIrisContainer30,
-    onSecondaryContainer = ExpressiveIrisOnContainer90,
-    tertiary = ExpressiveTeal80,
-    onTertiary = ExpressiveTealOn20,
-    tertiaryContainer = ExpressiveTealContainer30,
-    onTertiaryContainer = ExpressiveTealOnContainer90,
-    background = DarkBackground,
-    onBackground = DarkOnBackground,
-    surface = DarkSurface,
-    onSurface = DarkOnSurface,
-    surfaceVariant = DarkSurfaceVariant,
-    onSurfaceVariant = DarkOnSurfaceVariant,
-    surfaceContainerLowest = DarkSurfaceContainerLowest,
-    surfaceContainerLow = DarkSurfaceContainerLow,
-    surfaceContainer = DarkSurfaceContainer,
-    surfaceContainerHigh = DarkSurfaceContainerHigh,
-    surfaceContainerHighest = DarkSurfaceContainerHighest,
-    outline = DarkOutline,
-    outlineVariant = DarkOutlineVariant,
-    error = DarkError,
-    onError = DarkOnError,
-    errorContainer = DarkErrorContainer,
-    onErrorContainer = DarkOnErrorContainer,
-)
-
 /**
  * Single source of truth for Download and Upload theme roles across the entire application.
- * Compatible with Dynamic Color on and off, and with light and dark themes.
+ * Compatible with Dynamic Color on and off, Default/Medium/High contrast, and light/dark themes.
  */
 val DownloadColor: Color
     @Composable
@@ -116,16 +54,22 @@ val ColorScheme.uploadColor: Color
 
 /**
  * Resolves the DownloadColor and UploadColor ARGB ints for the dark-surface share card bitmap,
- * respecting Android 12+ Dynamic Color when available and falling back to the dark theme palette.
+ * respecting Android 12+ Dynamic Color and user contrast level.
  */
 fun resolveShareCardColors(
     context: Context? = null,
     dynamicColor: Boolean = true,
+    contrastLevel: ContrastLevel = ContrastLevel.DEFAULT,
 ): Pair<Int, Int> {
-    val scheme = if (dynamicColor && context != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        runCatching { dynamicDarkColorScheme(context) }.getOrDefault(FallbackDarkColorScheme)
+    val base = if (dynamicColor && context != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        runCatching { dynamicDarkColorScheme(context) }.getOrDefault(CalmDarkDefault)
     } else {
-        FallbackDarkColorScheme
+        fallbackColorScheme(darkTheme = true, contrastLevel = contrastLevel)
+    }
+    val scheme = if (dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        applyContrastToDynamicScheme(base, darkTheme = true, contrastLevel = contrastLevel)
+    } else {
+        base
     }
     return scheme.downloadColor.toArgb() to scheme.uploadColor.toArgb()
 }
@@ -140,6 +84,10 @@ private fun readAnimatorDurationScale(context: Context): Float {
     }.getOrDefault(1f)
 }
 
+/**
+ * Observes [Settings.Global.ANIMATOR_DURATION_SCALE] live via a ContentObserver and on resume so
+ * toggling "Remove animations" takes effect immediately without restarting the app.
+ */
 @Composable
 fun rememberAnimationsEnabled(): Boolean {
     val context = LocalContext.current
@@ -149,14 +97,27 @@ fun rememberAnimationsEnabled(): Boolean {
     }
 
     DisposableEffect(lifecycleOwner, context) {
-        val observer = LifecycleEventObserver { _, event ->
+        val resolver = context.contentResolver
+        val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) {
+                animatorScale = readAnimatorDurationScale(context)
+            }
+        }
+        val uri = Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE)
+        runCatching {
+            if (uri != null) {
+                resolver.registerContentObserver(uri, false, observer)
+            }
+        }
+        val lifecycleObserver = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 animatorScale = readAnimatorDurationScale(context)
             }
         }
-        lifecycleOwner.lifecycle.addObserver(observer)
+        lifecycleOwner.lifecycle.addObserver(lifecycleObserver)
         onDispose {
-            lifecycleOwner.lifecycle.removeObserver(observer)
+            runCatching { resolver.unregisterContentObserver(observer) }
+            lifecycleOwner.lifecycle.removeObserver(lifecycleObserver)
         }
     }
 
@@ -167,16 +128,24 @@ fun rememberAnimationsEnabled(): Boolean {
 fun SpeedtestTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     dynamicColor: Boolean = true,
+    contrastLevel: ContrastLevel = ContrastLevel.DEFAULT,
     content: @Composable () -> Unit,
 ) {
     val animationsEnabled = rememberAnimationsEnabled()
-    val colorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            val context = LocalContext.current
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        }
-        darkTheme -> FallbackDarkColorScheme
-        else -> FallbackLightColorScheme
+    val useDynamic = dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val colorScheme = if (useDynamic) {
+        val context = LocalContext.current
+        val base = if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        applyContrastToDynamicScheme(
+            base = base,
+            darkTheme = darkTheme,
+            contrastLevel = contrastLevel,
+        )
+    } else {
+        fallbackColorScheme(
+            darkTheme = darkTheme,
+            contrastLevel = contrastLevel,
+        )
     }
 
     CompositionLocalProvider(LocalAnimationsEnabled provides animationsEnabled) {

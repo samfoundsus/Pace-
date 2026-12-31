@@ -1,3 +1,5 @@
+import java.time.LocalDate
+
 plugins {
   alias(libs.plugins.android.application)
   alias(libs.plugins.kotlin.compose)
@@ -7,6 +9,29 @@ plugins {
   // alias(libs.plugins.google.services)
 }
 
+fun propOrEnv(name: String): String? {
+  val prop = (project.findProperty(name) as? String)?.takeIf { it.isNotBlank() }
+  if (prop != null) return prop
+  return System.getenv(name)?.takeIf { it.isNotBlank() }
+}
+
+val appVersionName: String = (project.findProperty("appVersionName") as? String)
+  ?.takeIf { it.isNotBlank() } ?: "0.1.0"
+val appVersionCode: Int = (project.findProperty("appVersionCode") as? String)
+  ?.toIntOrNull()?.takeIf { it > 0 } ?: 1
+val githubRepo: String = (project.findProperty("githubRepo") as? String)?.trim() ?: ""
+val buildDateIso: String = LocalDate.now().toString()
+
+val releaseKeystorePath: String? = propOrEnv("KEYSTORE_PATH")
+val releaseKeystorePassword: String? = propOrEnv("KEYSTORE_PASSWORD") ?: propOrEnv("STORE_PASSWORD")
+val releaseKeyAlias: String? = propOrEnv("KEY_ALIAS") ?: "upload"
+val releaseKeyPassword: String? = propOrEnv("KEY_PASSWORD")
+val hasReleaseSigning: Boolean = !releaseKeystorePath.isNullOrBlank() &&
+  !releaseKeystorePassword.isNullOrBlank() &&
+  !releaseKeyAlias.isNullOrBlank() &&
+  !releaseKeyPassword.isNullOrBlank() &&
+  file(releaseKeystorePath).exists()
+
 android {
   namespace = "com.example"
   compileSdk { version = release(37) }
@@ -15,8 +40,11 @@ android {
     applicationId = "dev.aryaveer.pace"
     minSdk = 26
     targetSdk = 36
-    versionCode = 1
-    versionName = "1.0.0"
+    versionCode = appVersionCode
+    versionName = appVersionName
+
+    buildConfigField("String", "GITHUB_REPO", "\"${githubRepo.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
+    buildConfigField("String", "BUILD_DATE", "\"$buildDateIso\"")
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -25,15 +53,17 @@ android {
     localeFilters += listOf("en")
   }
 
-  // Do not remove or modify these signingConfigs. They are necessary for building, installing,
-  // and updating Android apps in AI Studio.
+  // Signing configs: release reads KEYSTORE_PATH, KEYSTORE_PASSWORD (or STORE_PASSWORD),
+  // KEY_ALIAS, and KEY_PASSWORD from environment variables or Gradle properties.
+  // Falls back to debugConfig when missing so local builds succeed without failing.
   signingConfigs {
     create("release") {
-      val keystorePath = System.getenv("KEYSTORE_PATH") ?: "${rootDir}/my-upload-key.jks"
-      storeFile = file(keystorePath)
-      storePassword = System.getenv("STORE_PASSWORD")
-      keyAlias = "upload"
-      keyPassword = System.getenv("KEY_PASSWORD")
+      if (hasReleaseSigning) {
+        storeFile = file(releaseKeystorePath!!)
+        storePassword = releaseKeystorePassword
+        keyAlias = releaseKeyAlias
+        keyPassword = releaseKeyPassword
+      }
     }
     create("debugConfig") {
       storeFile = file("${rootDir}/debug.keystore")
@@ -48,14 +78,17 @@ android {
       isCrunchPngs = false
       isMinifyEnabled = true
       isShrinkResources = true
+      ndk {
+        abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+      }
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-      // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
-      // AI Studio.
-      signingConfig = signingConfigs.getByName("release")
+      signingConfig = if (hasReleaseSigning) {
+        signingConfigs.getByName("release")
+      } else {
+        signingConfigs.getByName("debugConfig")
+      }
     }
     debug {
-      // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
-      // AI Studio.
       signingConfig = signingConfigs.getByName("debugConfig")
     }
   }
@@ -65,6 +98,7 @@ android {
   }
   buildFeatures {
     compose = true
+    buildConfig = true
   }
   testOptions { unitTests { isIncludeAndroidResources = true } }
   packaging {
@@ -90,9 +124,6 @@ android {
   }
 }
 
-// Strict lightweight dependency allowlist:
-// Jetpack Compose, Material 3, Navigation Compose, lifecycle ViewModel, Kotlin coroutines,
-// OkHttp, Room (with KSP), and DataStore Preferences.
 dependencies {
   implementation(platform(libs.androidx.compose.bom))
   implementation(libs.androidx.activity.compose)
@@ -100,6 +131,7 @@ dependencies {
   implementation(libs.androidx.compose.material3)
   implementation(libs.androidx.compose.ui)
   implementation(libs.androidx.compose.ui.graphics)
+  implementation(libs.androidx.compose.ui.text.google.fonts)
   implementation(libs.androidx.core.ktx)
   implementation(libs.androidx.datastore.preferences)
   implementation(libs.androidx.lifecycle.runtime.compose)

@@ -362,7 +362,7 @@ fun TestScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 16.dp),
+                    .padding(horizontal = ExpressiveShapeTokens.ScreenHorizontalPadding, vertical = 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
@@ -540,9 +540,7 @@ private fun TestActionRow(
             modifier = if (showShare) {
                 Modifier.weight(1f)
             } else {
-                Modifier
-                    .fillMaxWidth()
-                    .widthIn(max = 260.dp)
+                Modifier.fillMaxWidth()
             },
         )
         if (showShare) {
@@ -554,19 +552,19 @@ private fun TestActionRow(
                     pressedShape = RoundedCornerShape(ExpressiveShapeTokens.ActionPressedCorner),
                 ),
                 modifier = Modifier
-                    .heightIn(min = 56.dp)
+                    .heightIn(min = ExpressiveShapeTokens.MainButtonHeight)
                     .testTag("share_result_button"),
-                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
+                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Share,
                     contentDescription = stringResource(R.string.cd_share_result),
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier.size(18.dp),
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = stringResource(R.string.action_share),
-                    style = MaterialTheme.typography.titleMediumEmphasized,
+                    style = MaterialTheme.typography.labelLarge,
                 )
             }
         }
@@ -632,23 +630,23 @@ private fun TestActionButton(
             pressedShape = RoundedCornerShape(ExpressiveShapeTokens.ActionPressedCorner),
         ),
         modifier = modifier
-            .heightIn(min = 56.dp)
+            .heightIn(min = ExpressiveShapeTokens.MainButtonHeight)
             .testTag(if (isRunning) "cancel_test_button" else "start_test_button"),
         colors = ButtonDefaults.buttonColors(
             containerColor = containerColor,
             contentColor = contentColor,
         ),
-        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 14.dp),
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
-            modifier = Modifier.size(20.dp),
+            modifier = Modifier.size(18.dp),
         )
-        Spacer(modifier = Modifier.width(10.dp))
+        Spacer(modifier = Modifier.width(8.dp))
         Text(
             text = label,
-            style = MaterialTheme.typography.titleMediumEmphasized,
+            style = MaterialTheme.typography.labelLarge,
         )
     }
 }

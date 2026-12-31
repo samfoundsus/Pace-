@@ -163,7 +163,7 @@ fun HistoryScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f)
-                        .padding(horizontal = 20.dp),
+                        .padding(horizontal = ExpressiveShapeTokens.ScreenHorizontalPadding),
                 )
             } else {
                 val animationsEnabled = LocalAnimationsEnabled.current
@@ -183,10 +183,10 @@ fun HistoryScreen(
                         .weight(1f)
                         .testTag("history_list"),
                     contentPadding = PaddingValues(
-                        start = 20.dp,
-                        end = 20.dp,
+                        start = ExpressiveShapeTokens.ScreenHorizontalPadding,
+                        end = ExpressiveShapeTokens.ScreenHorizontalPadding,
                         top = TabScreenHeaderDefaults.ContentTopGap,
-                        bottom = 20.dp,
+                        bottom = 24.dp,
                     ),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
@@ -323,7 +323,7 @@ private fun HistoryResultCard(
                         ) {
                             Text(
                                 text = result.bufferbloatGrade.name,
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
                                 color = MaterialTheme.colorScheme.onSecondaryContainer,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                             )
